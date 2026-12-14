@@ -5,7 +5,7 @@
  *
  *  Setiap kali Anda mengunggah versi baru aplikasi, naikkan angka VERSI.
  * ========================================================================== */
-const VERSI = 'dst-v2';
+const VERSI = 'dst-v3';
 const BERKAS = ['./', 'index.html', 'styles.css', 'app.js', 'config.js', 'manifest.webmanifest',
   'icon-192.png', 'icon-512.png', 'apple-touch-icon.png'];
 
