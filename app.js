@@ -17,7 +17,7 @@
 (function () {
   'use strict';
 
-  var VERSI = '1.0.0';
+  var VERSI = '1.1.0';
   var BULAN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
   var BLN = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
   var HARI = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
@@ -38,6 +38,7 @@
     tab: 'beranda', sibuk: false, mengirim: false, pernahMuat: false,
     filter: { periode: 'bulan', dari: '', sampai: '', spt: '', dec: '', brand: '' }, tren: 'harian',
     rw: { q: '', brand: '', kat: '', dari: '', sampai: '', batas: 40 },
+    hg: { q: '', brand: '', tipe: '', uk: '', maks: 0, batas: 20 },
     antre: [], pref: { dec: '', spt: '', sering: [] }, pasang: null
   };
   var F = null;   // formulir transaksi yang sedang dibuka
@@ -88,6 +89,8 @@
     riwayat: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg>',
     harian: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="5" width="16" height="15" rx="3"/><path d="M8 3v4M16 3v4M4 10h16M9 15l2 2 4-4"/></svg>',
     akun: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 20c1.5-3.5 4.5-5 8-5s6.5 1.5 8 5"/></svg>',
+    harga: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8.5" r="1.5"/></svg>',
+    salin: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="12" height="12" rx="2.5"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg>',
     tambah: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
     segar: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg>',
     cari: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>',
@@ -266,20 +269,22 @@
     if (S.tab === 'beranda') return ['Halo, ' + S.user.nama, tglPanjang(S.hariIni)];
     if (S.tab === 'riwayat') return ['Riwayat', admin() ? 'Semua transaksi tim' : 'Transaksi Anda'];
     if (S.tab === 'harian') return ['Laporan harian', 'Kunjungan toko dan pengunjung'];
+    if (S.tab === 'harga') return ['Cek harga', S.master && S.master.produk ? S.master.produk.length + ' produk, ' + (S.master.sumberHarga && S.master.sumberHarga.length ? 'pricelist terbaru' : 'Master Pricing') : 'Daftar harga'];
     return ['Akun', admin() ? 'Supervisor' : 'SPT'];
   }
 
   function htmlKepala() {
     var j = judulTab(), tunda = S.antre.length;
     return '<div><h1>' + esc(j[0]) + '</h1><div class="ket">' + esc(j[1]) + '</div></div>' +
-      '<div class="aksi"><button class="bulat' + (S.sibuk || S.mengirim ? ' sibuk' : '') + '" data-a="segar" aria-label="Muat ulang data">' + IK.segar + (tunda ? '<span class="titik"></span>' : '') + '</button></div>';
+      '<div class="aksi"><button class="bulat' + (S.tab === 'akun' ? ' aktif' : '') + '" data-a="tab" data-tab="akun" aria-label="Akun"' + (S.tab === 'akun' ? ' aria-current="page"' : '') + '>' + IK.akun + '</button>' +
+      '<button class="bulat' + (S.sibuk || S.mengirim ? ' sibuk' : '') + '" data-a="segar" aria-label="Muat ulang data">' + IK.segar + (tunda ? '<span class="titik"></span>' : '') + '</button></div>';
   }
   function gambarKepala() { var k = document.getElementById('kepala'); if (k) k.innerHTML = htmlKepala(); }
 
   function htmlNav() {
     function tab(id, label) { return '<button class="tab' + (S.tab === id ? ' aktif' : '') + '" data-a="tab" data-tab="' + id + '"' + (S.tab === id ? ' aria-current="page"' : '') + '>' + IK[id] + '<span>' + label + '</span></button>'; }
     return '<nav class="nav" aria-label="Navigasi utama">' + tab('beranda', 'Beranda') + tab('riwayat', 'Riwayat') +
-      '<button class="fab" data-a="tambah" aria-label="Tambah transaksi">' + IK.tambah + '</button>' + tab('harian', 'Harian') + tab('akun', 'Akun') + '</nav>';
+      '<button class="fab" data-a="tambah" aria-label="Tambah transaksi">' + IK.tambah + '</button>' + tab('harian', 'Harian') + tab('harga', 'Harga') + '</nav>';
   }
 
   function htmlPita() {
@@ -293,7 +298,7 @@
 
   function gambar(animasi) {
     if (!S.user) return;
-    var isi = S.tab === 'beranda' ? htmlBeranda() : S.tab === 'riwayat' ? htmlRiwayat() : S.tab === 'harian' ? htmlHarian() : htmlAkun();
+    var isi = S.tab === 'beranda' ? htmlBeranda() : S.tab === 'riwayat' ? htmlRiwayat() : S.tab === 'harian' ? htmlHarian() : S.tab === 'harga' ? htmlHarga() : htmlAkun();
     var gulir = window.scrollY;
     app.innerHTML = '<header class="kepala" id="kepala">' + htmlKepala() + '</header><main class="isi' + (animasi ? ' masuk-halus' : '') + '" id="isi">' + htmlPita() + isi + '</main>' + htmlNav();
     if (!animasi) window.scrollTo(0, gulir);
@@ -936,6 +941,184 @@
   /* ==========================================================================
    * 9. AKUN
    * ======================================================================== */
+
+  /* ==========================================================================
+   * CEK HARGA — cari harga & SKU dari Master Pricing (tersimpan di HP,
+   * jadi tetap bisa dibuka tanpa sinyal). Ketuk harga = salin jawaban untuk
+   * customer; ketuk SKU = salin kode SKU.
+   * ======================================================================== */
+  var UKURAN_HG = ['100', '120', '160', '180', '200'];
+  function tipeSingkat(t) { return t === 'Mattress Only' ? 'MO' : (t || ''); }
+  function grupTipe(t) { return t === 'Mattress Only' || t === 'Full Set' ? t : 'Lainnya'; }
+  function rpJt(n) { return n >= 1e6 ? 'Rp ' + koma1(n / 1e6) + ' jt' : rp(n); }
+
+  // Tingkat kekerasan & keterangan dari nama lengkap produk (bila server mengirimnya).
+  function rinciProduk(g) {
+    if (!g.n) return { keras: '', fitur: '' };
+    var potong = String(g.n).split(' - '), k = potong[0].match(/\[([^\]]+)\]/);
+    return {
+      keras: k ? k[1].trim() : '',
+      fitur: potong.slice(1).join(' - ').replace(/\[[^\]]*\]/g, ' ').replace(/\s+/g, ' ').trim()
+    };
+  }
+  function namaJawab(g) {
+    var r = rinciProduk(g);
+    return g.b + ' ' + g.s + (r.keras ? ' ' + r.keras : '') + (g.t ? ' (' + g.t + ')' : '');
+  }
+  function teksCariHarga(g) {
+    if (!g._cari) {
+      var r = rinciProduk(g);
+      g._cari = [g.b, g.s, g.t, g.k, r.keras, r.fitur,
+        /mattress only/i.test(g.t) ? 'mo' : '', /full set/i.test(g.t) ? 'fs fullset' : '',
+        g.v.map(function (v) { return v[2] || ''; }).join(' ')].join(' ').toLowerCase();
+    }
+    return g._cari;
+  }
+  // "savoia 160 5jt" → kata [savoia], ukuran 160, budget 5 juta
+  function uraiKueri(q) {
+    var o = { kata: [], uk: '', maks: 0 };
+    String(q || '').toLowerCase().split(/\s+/).filter(Boolean).forEach(function (w) {
+      var m = w.match(/^(\d{2,3})(?:x\d{2,3})?$/);
+      if (m && Number(m[1]) >= 80 && Number(m[1]) <= 220) { o.uk = m[1]; return; }
+      m = w.match(/^<?(\d+(?:[.,]\d+)?)(?:jt|juta)$/);
+      if (m) { o.maks = Math.round(Number(m[1].replace(',', '.')) * 1e6); return; }
+      o.kata.push(w.replace(/^</, ''));
+    });
+    return o;
+  }
+  function hasilHarga() {
+    var f = S.hg, k = uraiKueri(f.q), uk = f.uk || k.uk, maks = f.maks || k.maks;
+    var produk = ((S.master && S.master.produk) || []).filter(function (g) {
+      if (f.brand && !sm(g.b, f.brand)) return false;
+      if (f.tipe && grupTipe(g.t) !== f.tipe) return false;
+      if (k.kata.length) { var h = teksCariHarga(g); if (!k.kata.every(function (w) { return h.indexOf(w) >= 0; })) return false; }
+      return true;
+    });
+    var baris = [];
+    produk.forEach(function (g) {
+      g.v.forEach(function (v, i) {
+        var u = String(v[0] || '');
+        if (uk && u.indexOf(uk + 'x') !== 0 && u !== uk) return;
+        if (maks && v[1] > maks) return;
+        baris.push({ g: g, v: v, i: i });
+      });
+    });
+    var adaProduk = {};
+    baris.forEach(function (b) { adaProduk[S.master.produk.indexOf(b.g)] = 1; });
+    return { produk: produk.filter(function (g) { return adaProduk[S.master.produk.indexOf(g)]; }), baris: baris, uk: uk, maks: maks, datar: !!(uk || maks), adaKueri: !!(f.q.trim() || f.brand || f.tipe || uk || maks) };
+  }
+
+  function htmlHarga() {
+    if (!S.master || !S.master.produk) return '<div class="kartu kosong"><div class="putar" style="margin:0 auto 12px"></div>Mengambil daftar harga…</div>';
+    var f = S.hg, m = S.master;
+    var h = '<div class="cari">' + IK.cari + '<input class="masukan" type="search" data-i="hgCari" value="' + esc(f.q) + '" autocomplete="off" enterkeyhint="search" placeholder="Nama, SKU, mis. savoia 160 5jt" aria-label="Cari produk atau SKU"></div>';
+    h += '<div class="chip-baris">' + m.brand.map(function (b) {
+      return '<button class="chip kecil' + (sm(f.brand, b) ? ' aktif' : '') + '" data-a="hgBrand" data-v="' + esc(b) + '" aria-pressed="' + sm(f.brand, b) + '"><span class="titik-seri" style="background:' + warnaBrand(b) + '"></span>' + esc(b) + '</button>';
+    }).join('') + '<span class="pemisah" aria-hidden="true"></span>' + [['Mattress Only', 'Mattress Only'], ['Full Set', 'Full Set'], ['Lainnya', 'Headboard dll']].map(function (t) {
+      return '<button class="chip kecil' + (f.tipe === t[0] ? ' aktif' : '') + '" data-a="hgTipe" data-v="' + t[0] + '" aria-pressed="' + (f.tipe === t[0]) + '">' + t[1] + '</button>';
+    }).join('') + '</div>';
+    h += '<div class="hg-saring"><div class="segmen hg-uk" role="group" aria-label="Ukuran">' + [''].concat(UKURAN_HG).map(function (u) {
+      return '<button class="' + (f.uk === u ? 'aktif' : '') + '" data-a="hgUk" data-v="' + u + '">' + (u || 'Semua') + '</button>';
+    }).join('') + '</div>' +
+      '<div class="awalan hg-maks"><span>Maks Rp</span><input class="masukan" inputmode="numeric" autocomplete="off" data-i="hgMaks" value="' + (f.maks ? titik(f.maks) : '') + '" placeholder="Budget customer" aria-label="Budget maksimal"></div></div>';
+    return h + '<div id="hg-hasil" style="display:grid;gap:12px">' + htmlHasilHarga() + '</div>';
+  }
+
+  function htmlHasilHarga() {
+    var r = hasilHarga(), f = S.hg, m = S.master;
+    var jumlahHarga = m.produk.reduce(function (a, g) { return a + g.v.length; }, 0);
+    var sumber = m.sumberHarga && m.sumberHarga.length ? 'pricelist sheet ' + m.sumberHarga.join(', ') + ' (harga "lama" dari Master Pricing)' : 'sheet Master Pricing';
+    var kaki = '<p class="ket hg-kaki">Sumber: ' + sumber + ', ' + m.produk.length + ' produk, ' + jumlahHarga + ' harga. Ketuk harga untuk menyalin jawaban ke customer, ketuk SKU untuk menyalin kodenya. <button class="tautan" data-a="segarPenuh">Perbarui harga</button></p>';
+    if (!r.adaKueri) return htmlAwalHarga() + kaki;
+    if (!r.baris.length) {
+      return '<div class="kartu kosong">' + IK.harga + '<b>Tidak ada yang cocok</b>' +
+        (r.maks ? 'Tidak ada harga di bawah ' + rp(r.maks) + (r.uk ? ' untuk ukuran ' + esc(r.uk) : '') + '. Coba naikkan budget atau ganti ukuran.' : 'Coba kata lain, mis. nama seri saja.') +
+        '<br><button class="tombol pendek" data-a="hgReset">Hapus pencarian</button></div>' + kaki;
+    }
+    var hrg = r.baris.map(function (b) { return b.v[1]; });
+    var ringkas = '<div class="ket hg-ringkas">' + (r.datar ? r.baris.length + ' pilihan harga' : r.produk.length + ' produk') +
+      ', ' + rpJt(Math.min.apply(null, hrg)) + (hrg.length > 1 ? ' sampai ' + rpJt(Math.max.apply(null, hrg)) : '') +
+      ' <button class="tautan" data-a="hgReset">Hapus filter</button></div>';
+    return ringkas + (r.datar ? htmlHargaDatar(r) : htmlKartuHarga(r)) + kaki;
+  }
+
+  // Tanpa kata kunci: contoh pencarian + produk yang paling sering terjual
+  function htmlAwalHarga() {
+    var hit = {};
+    S.data.trx.forEach(function (t) { (t.items || []).forEach(function (i) { var k = i.b + '|' + i.s + '|' + i.t; hit[k] = (hit[k] || 0) + i.q; }); });
+    var laris = S.master.produk.filter(function (g) { return hit[g.b + '|' + g.s + '|' + g.t]; })
+      .sort(function (a, b) { return hit[b.b + '|' + b.s + '|' + b.t] - hit[a.b + '|' + a.s + '|' + a.t]; }).slice(0, 8);
+    var h = '<section class="kartu"><div class="judul-baris"><h2>Jawab pertanyaan harga lebih cepat</h2></div>' +
+      '<p class="ket" style="margin-bottom:12px">Ketik nama seri, SKU, ukuran, atau budget. Bisa digabung, mis. <b>savoia 160</b> atau <b>160 5jt</b> untuk semua kasur 160x200 di bawah Rp 5 juta.</p>' +
+      '<div class="chip-bungkus">' + ['savoia', 'amberstone 160', '160 5jt', 'latex', 'kids'].map(function (q) {
+        return '<button class="chip kecil" data-a="hgContoh" data-q="' + q + '">' + IK.cari + esc(q) + '</button>';
+      }).join('') + '</div></section>';
+    if (laris.length) {
+      h += '<section class="kartu"><div class="judul-baris"><h2>Paling sering terjual</h2><span class="ket">dari transaksi</span></div><div class="chip-bungkus">' + laris.map(function (g) {
+        return '<button class="chip kecil" data-a="hgContoh" data-q="' + esc((g.s + ' ' + (g.t === 'Mattress Only' ? 'mo' : g.t === 'Full Set' ? 'fs' : '')).trim().toLowerCase()) + '"><span class="titik-seri" style="background:' + warnaBrand(g.b) + '"></span>' + esc(g.s) + (g.t ? ' <small>' + esc(tipeSingkat(g.t)) + '</small>' : '') + '</button>';
+      }).join('') + '</div></section>';
+    }
+    return h;
+  }
+
+  // Harga utama + harga lama (Master Pricing) bila berbeda
+  function htmlNilai(v, kelas) {
+    var lama = v[3] ? '<small class="hg-lama">lama ' + rp(v[3]) + ' (' + (v[1] >= v[3] ? '+' : '−') + koma1(Math.abs(v[1] - v[3]) / v[3] * 100) + '%)</small>' : '';
+    return '<span class="hg-nilai' + (kelas ? ' ' + kelas : '') + '"><b>' + rp(v[1]) + '</b>' + lama + '</span>';
+  }
+  function htmlSku(v) {
+    return v[2] ? '<button class="hg-sku" data-a="hgSku" data-sku="' + esc(v[2]) + '" aria-label="Salin SKU ' + esc(v[2]) + '">' + esc(v[2]) + '</button>'
+      : '<span class="hg-sku kosong">SKU belum diisi</span>';
+  }
+
+  // Per produk: semua ukuran dalam satu kartu
+  function htmlKartuHarga(r) {
+    var tampil = r.produk.slice(0, S.hg.batas);
+    var h = tampil.map(function (g) {
+      var p = S.master.produk.indexOf(g), d = rinciProduk(g);
+      var ket = [g.b, g.k].concat(d.keras ? [d.keras] : []).filter(Boolean).map(esc).join(' · ');
+      return '<section class="kartu hg-kartu"><div class="hg-kepala"><span class="titik-seri" style="background:' + warnaBrand(g.b) + '"></span><div>' +
+        '<b>' + esc(g.s) + '</b>' + (g.t ? ' <span class="lencana">' + esc(tipeSingkat(g.t)) + '</span>' : '') +
+        '<div class="ket">' + ket + '</div>' + (d.fitur ? '<div class="ket">' + esc(d.fitur) + '</div>' : '') + '</div></div>' +
+        '<div class="hg-tabel">' + g.v.map(function (v, i) {
+          return '<div class="hg-baris"><button class="hg-hrg" data-a="hgSalin" data-p="' + p + '" data-v="' + i + '"><span class="uk">' + esc(v[0] || 'Standar') + '</span>' + htmlNilai(v) + IK.salin + '</button>' + htmlSku(v) + '</div>';
+        }).join('') + '</div>' +
+        (g.v.length > 1 ? '<button class="tombol garis pendek penuh" data-a="hgSalinSemua" data-p="' + p + '">' + IK.salin + 'Salin semua ukuran</button>' : '') + '</section>';
+    }).join('');
+    if (r.produk.length > tampil.length) h += '<button class="tombol garis penuh" data-a="hgLagi">Tampilkan ' + Math.min(20, r.produk.length - tampil.length) + ' produk berikutnya</button>';
+    return h;
+  }
+
+  // Ukuran atau budget dipilih: satu daftar, termurah di atas
+  function htmlHargaDatar(r) {
+    var urut = r.baris.slice().sort(function (a, b) { return a.v[1] - b.v[1]; });
+    var tampil = urut.slice(0, S.hg.batas * 3);
+    var h = '<div class="daftar">' + tampil.map(function (b) {
+      var g = b.g, p = S.master.produk.indexOf(g), d = rinciProduk(g);
+      return '<div class="hg-item"><button class="hg-hrg" data-a="hgSalin" data-p="' + p + '" data-v="' + b.i + '">' +
+        '<span class="kiri"><span><span class="titik-seri" style="background:' + warnaBrand(g.b) + '"></span> <b>' + esc(g.s) + '</b>' + (g.t ? ' <span class="lencana">' + esc(tipeSingkat(g.t)) + '</span>' : '') + '</span>' +
+        '<small>' + [g.b, b.v[0], d.keras].filter(Boolean).map(esc).join(' · ') + '</small></span>' +
+        htmlNilai(b.v, 'kanan') + '</button>' + htmlSku(b.v) + '</div>';
+    }).join('') + '</div>';
+    if (urut.length > tampil.length) h += '<button class="tombol garis penuh" data-a="hgLagi">Tampilkan lebih banyak (' + (urut.length - tampil.length) + ' lagi)</button>';
+    return h;
+  }
+
+  function segarkanHarga() { var el = document.getElementById('hg-hasil'); if (el) el.innerHTML = htmlHasilHarga(); }
+
+  function salinTeks(teks, pesan) {
+    function cadangan() {
+      var t = document.createElement('textarea');
+      t.value = teks; t.setAttribute('readonly', ''); t.style.position = 'fixed'; t.style.top = '-200px'; t.style.opacity = '0';
+      document.body.appendChild(t); t.select(); t.setSelectionRange(0, teks.length);
+      var ok = false; try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+      t.remove();
+      if (ok) toast(pesan); else window.prompt('Salin teks ini:', teks);
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText && window.isSecureContext) navigator.clipboard.writeText(teks).then(function () { toast(pesan); }, cadangan);
+    else cadangan();
+  }
+
   function htmlAkun() {
     var u = S.user, h = '<section class="kartu profil"><div class="avatar">' + esc(u.nama.charAt(0).toUpperCase()) + '</div><div><b>' + esc(u.nama) + '</b><span class="ket">' + (admin() ? 'Supervisor, melihat dan mengubah semua data' : 'SPT, mencatat dan melihat data sendiri') + '</span></div></section>';
     if (S.antre.length) {
@@ -947,7 +1130,7 @@
     }
     h += '<div class="menu"><button data-a="gantiPin"><span>Ganti PIN saya</span><span class="kanan">Ubah</span></button>';
     if (S.pasang) h += '<button data-a="pasang"><span>Pasang di layar utama<small>Buka seperti aplikasi biasa</small></span><span class="kanan">Pasang</span></button>';
-    h += '<button data-a="segarPenuh"><span>Muat ulang produk dan pilihan<small>Setelah Master Pricing atau Daftar Pilihan diubah</small></span><span class="kanan">Muat</span></button></div>';
+    h += '<button data-a="segarPenuh"><span>Muat ulang produk dan pilihan<small>Setelah sheet harga (Serta, Florence, Kingkoil) atau Daftar Pilihan diubah</small></span><span class="kanan">Muat</span></button></div>';
     if (admin() && S.info) {
       h += '<div class="tgl-grup"><span>PIN tim SPT</span><span>' + S.info.spt.filter(function (s) { return S.info.siap[s]; }).length + ' dari ' + S.info.spt.length + ' aktif</span></div><div class="menu">' +
         S.info.spt.map(function (s) { return '<button data-a="aturPin" data-nama="' + esc(s) + '"><span>' + esc(s) + '<small>' + (S.info.siap[s] ? 'PIN aktif' : 'Belum bisa masuk') + '</small></span><span class="kanan">' + (S.info.siap[s] ? 'Ganti' : 'Buat PIN') + '</span></button>'; }).join('') +
@@ -1092,13 +1275,31 @@
       bukaLembar(kepalaLembar('Keluar dari aplikasi?', 'Batal') + '<div class="li"><div class="tegas"><p>' + (S.antre.length ? S.antre.length + ' data yang belum terkirim tetap disimpan di HP ini dan dikirim setelah Anda masuk lagi.' : 'Anda perlu memasukkan PIN lagi untuk masuk.') + '</p></div></div>' +
         '<div class="lb"><div class="dua"><button class="tombol garis" data-a="tutup">Batal</button><button class="tombol bahaya" data-a="keluar">Keluar</button></div></div>');
     },
-    keluar: function () { keluar(true); }
+    keluar: function () { keluar(true); },
+    /* cek harga */
+    hgBrand: function (el) { S.hg.brand = sm(S.hg.brand, el.dataset.v) ? '' : el.dataset.v; S.hg.batas = 20; gambar(); },
+    hgTipe: function (el) { S.hg.tipe = S.hg.tipe === el.dataset.v ? '' : el.dataset.v; S.hg.batas = 20; gambar(); },
+    hgUk: function (el) { S.hg.uk = S.hg.uk === el.dataset.v ? '' : el.dataset.v; S.hg.batas = 20; gambar(); },
+    hgContoh: function (el) { S.hg.q = el.dataset.q; S.hg.batas = 20; gambar(); },
+    hgReset: function () { S.hg = { q: '', brand: '', tipe: '', uk: '', maks: 0, batas: 20 }; gambar(); },
+    hgLagi: function () { S.hg.batas += 20; segarkanHarga(); },
+    hgSalin: function (el) {
+      var g = S.master.produk[Number(el.dataset.p)], v = g.v[Number(el.dataset.v)];
+      salinTeks(namaJawab(g) + ', ukuran ' + (v[0] || 'standar') + ': ' + rp(v[1]), 'Harga ' + g.s + ' ' + (v[0] || '') + ' disalin. Tempel di chat customer.');
+    },
+    hgSalinSemua: function (el) {
+      var g = S.master.produk[Number(el.dataset.p)];
+      salinTeks(namaJawab(g) + '\n' + g.v.map(function (v) { return '- ' + (v[0] || 'Standar') + ': ' + rp(v[1]); }).join('\n'), 'Semua ukuran ' + g.s + ' disalin.');
+    },
+    hgSku: function (el) { salinTeks(el.dataset.sku, 'SKU ' + el.dataset.sku + ' disalin.'); }
   };
 
   var I = {
     filter: function (el) { S.filter[el.dataset.f] = el.value; gambar(); },
     filterTgl: function (el) { S.filter[el.dataset.f] = el.value; if (S.filter.dari && S.filter.sampai) gambar(); },
     rwCari: function (el) { S.rw.q = el.value; S.rw.batas = 40; segarkanDaftarRiwayat(); },
+    hgCari: function (el) { S.hg.q = el.value; S.hg.batas = 20; segarkanHarga(); },
+    hgMaks: function (el) { S.hg.maks = angkaSaja(el.value); el.value = S.hg.maks ? titik(S.hg.maks) : ''; S.hg.batas = 20; segarkanHarga(); },
     rwTgl: function (el) { S.rw[el.dataset.f] = el.value; S.rw.batas = 40; segarkanDaftarRiwayat(); },
     trxTeks: function (el) { F[el.dataset.f] = el.value; if (F.galat[el.dataset.f]) { delete F.galat[el.dataset.f]; el.closest('.medan').classList.remove('salah'); } },
     trxSpt: function (el) { F.spt = el.value; delete F.galat.spt; var t = tokoHariIni(F.spt); if (t && !F.ref) F.dec = t; gambarFormTrx(); },
