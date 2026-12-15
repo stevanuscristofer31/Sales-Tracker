@@ -53,6 +53,32 @@
     });
   }
 
+  // ---- leads customer contoh (nama & nomor fiktif) ----
+  var leads = [];
+  for (var lm = 20; lm >= 0; lm--) {
+    var ld = iso(new Date(Date.parse(hariIni + 'T00:00:00Z') - lm * 86400000));
+    master.spt.forEach(function (spt, si) {
+      var n = Math.floor(acak() * (si === 0 ? 4 : 3));
+      for (var j = 0; j < n; j++) {
+        leads.push({ row: ++nomor, id: 'l' + nomor, tgl: ld, spt: spt, toko: master.toko[si % master.toko.length], nama: pilih(NAMA),
+          hp: '08' + String(1100000000 + Math.floor(acak() * 899999999)), status: acak() < 0.25 ? 'Beli' : 'Belum beli',
+          brand: pilih(master.brand.concat(['Belum tahu'])), tipe: pilih(['Savoia', 'Vantage', 'Amberstone', '']), uk: pilih(['160x200', '180x200', '']),
+          budget: pilih(['3 - 5 jt', '5 - 10 jt', 'Belum tahu', '']), cat: '', baru: true });
+      }
+    });
+  }
+  function dataLeads() {
+    var a = pengguna.peran === 'admin', bulan = hariIni.slice(0, 7);
+    var awalMg = iso(new Date(Date.parse(hariIni + 'T00:00:00Z') - ((new Date(hariIni + 'T00:00:00Z').getUTCDay() + 6) % 7) * 86400000));
+    var rank = master.spt.map(function (s) {
+      var x = leads.filter(function (l) { return l.spt === s && l.baru; });
+      return { spt: s, total: x.length, bulan: x.filter(function (l) { return l.tgl.slice(0, 7) === bulan; }).length,
+        minggu: x.filter(function (l) { return l.tgl >= awalMg; }).length, hari: x.filter(function (l) { return l.tgl === hariIni; }).length,
+        beli: x.filter(function (l) { return l.tgl.slice(0, 7) === bulan && l.status === 'Beli'; }).length };
+    }).sort(function (p, q) { return q.bulan - p.bulan; });
+    return { daftar: JSON.parse(JSON.stringify(leads.filter(function (l) { return a || l.spt === pengguna.nama; }).slice().reverse())), rank: rank, bulan: bulan, mulai: '2026-12-01' };
+  }
+
   var pengguna = null;
   function info() { var siap = { Stevan: true }; master.spt.forEach(function (s) { siap[s] = true; }); return { admin: 'Stevan', spt: master.spt, siap: siap }; }
   function data(denganMaster) {
@@ -61,6 +87,7 @@
       trx: JSON.parse(JSON.stringify(a ? trx : trx.filter(function (t) { return t.spt === pengguna.nama; }))),
       kunj: JSON.parse(JSON.stringify(a ? kunj : kunj.filter(function (k) { return k.spt === pengguna.nama; }))) };
     if (denganMaster) { o.master = master; if (a) o.info = info(); }
+    o.leads = dataLeads();
     return o;
   }
   function galat(pesan, kode) { var e = new Error(pesan); e.kode = kode || 'VALIDASI'; return e; }
@@ -95,6 +122,15 @@
             Object.assign(k, { toko: off ? '' : h.toko, akt: h.akt, jd: off ? 'Off' : jam(h.jd), jp: off ? '' : jam(h.jp), peng: off ? null : h.peng, pros: h.pros, tl: h.tl || '', dur: null });
             return ok(data(false));
           }
+          if (b.aksi === 'leadSimpan') {
+            var x2 = b.lead;
+            if (!leads.some(function (z) { return z.id === x2.id; })) {
+              var lama2 = leads.some(function (z) { return z.hp === x2.hp; });
+              leads.push(Object.assign({ row: ++nomor, baru: !lama2 }, x2));
+            }
+            return ok(Object.assign({ ok: true }, { leads: dataLeads() }));
+          }
+          if (b.aksi === 'leadData') return ok({ ok: true, leads: dataLeads() });
           if (b.aksi === 'harianHapus') { kunj = kunj.filter(function (z) { return z.row !== b.ref.row; }); return ok(data(false)); }
           if (b.aksi === 'pinAtur') return ok({ ok: true, info: info() });
           if (b.aksi === 'pinGanti') return ok({ ok: true, token: 'demo' });
