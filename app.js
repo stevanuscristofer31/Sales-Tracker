@@ -17,7 +17,7 @@
 (function () {
   'use strict';
 
-  var VERSI = '1.2.1';
+  var VERSI = '1.3.0';
   var BULAN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
   var BLN = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
   var HARI = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
@@ -40,7 +40,7 @@
     rw: { q: '', brand: '', kat: '', dari: '', sampai: '', batas: 40 },
     hg: { q: '', brand: '', tipe: '', uk: '', maks: 0, batas: 20 },
     antre: [], pref: { dec: '', spt: '', sering: [] }, pasang: null,
-    leads: null, ld: { q: '', status: '', per: 'bulan', batas: 40 }
+    leads: null, ld: { q: '', status: '', per: 'bulan', batas: 40 }, target: []
   };
   var F = null;   // formulir transaksi yang sedang dibuka
   var H = null;   // formulir laporan harian yang sedang dibuka
@@ -150,8 +150,9 @@
     if (res.batasMundur !== undefined) S.batasMundur = res.batasMundur;
     if (res.sptBolehUbah !== undefined) S.sptBolehUbah = res.sptBolehUbah;
     if (res.leads) S.leads = res.leads;
+    if (res.target) S.target = res.target;
     S.pernahMuat = true;
-    if (!S.demo) simpan(LS.cache, { nama: S.user && S.user.nama, data: S.data, master: S.master, info: S.info, hariIni: S.hariIni, batasMundur: S.batasMundur, sptBolehUbah: S.sptBolehUbah, leads: S.leads });
+    if (!S.demo) simpan(LS.cache, { nama: S.user && S.user.nama, data: S.data, master: S.master, info: S.info, hariIni: S.hariIni, batasMundur: S.batasMundur, sptBolehUbah: S.sptBolehUbah, leads: S.leads, target: S.target });
     if (res.peringatan) toast(res.peringatan, 'gagal');
   }
 
@@ -306,6 +307,7 @@
     if (!S.user) return;
     var isi = S.tab === 'beranda' ? htmlBeranda() : S.tab === 'riwayat' ? htmlRiwayat() : S.tab === 'harian' ? htmlHarian() : S.tab === 'leads' ? htmlLeads() : S.tab === 'harga' ? htmlHarga() : htmlAkun();
     var gulir = window.scrollY;
+    app.classList.toggle('lebar', S.tab === 'beranda');
     app.innerHTML = '<header class="kepala" id="kepala">' + htmlKepala() + '</header><main class="isi' + (animasi ? ' masuk-halus' : '') + '" id="isi">' + htmlPita() + isi + '</main>' + htmlNav();
     if (!animasi) window.scrollTo(0, gulir);
   }
@@ -343,25 +345,33 @@
     return S.data.kunj.filter(function (k) { return k.tgl >= a && k.tgl <= z && (!f.spt || sm(k.spt, f.spt)) && (!f.dec || sm(k.toko, f.dec)); });
   }
   function ringkas(tr, kj) {
-    var o = { nilai: 0, n: tr.length, qty: 0, peng: 0 };
-    tr.forEach(function (t) { o.nilai += t.nilai; o.qty += t.qty; });
+    var o = { nilai: 0, real: 0, n: tr.length, qty: 0, peng: 0 };
+    tr.forEach(function (t) { o.nilai += t.nilai; o.qty += t.qty; o.real += t.real || 0; });
     (kj || []).forEach(function (k) { o.peng += k.peng || 0; });
     return o;
   }
   function kelompok(tr, kunci) {
     var m = {}, urut = [];
     tr.forEach(function (t) {
-      var k = kunci(t); if (!m[k]) { m[k] = { k: k, nilai: 0, n: 0, qty: 0 }; urut.push(m[k]); }
-      m[k].nilai += t.nilai; m[k].n += 1; m[k].qty += t.qty;
+      var k = kunci(t); if (!m[k]) { m[k] = { k: k, nilai: 0, real: 0, n: 0, qty: 0 }; urut.push(m[k]); }
+      m[k].nilai += t.nilai; m[k].real += t.real || 0; m[k].n += 1; m[k].qty += t.qty;
     });
     return urut.sort(function (a, b) { return b.nilai - a.nilai; });
   }
+  function persen(kini, lalu) { return lalu ? (kini - lalu) / lalu * 100 : null; }
   function htmlDelta(kini, lalu, kelas) {
     if (!lalu && !kini) return '<span class="' + (kelas || 'd') + ' datar">Belum ada pembanding</span>';
     if (!lalu) return '<span class="' + (kelas || 'd') + ' naik">Baru ada periode ini</span>';
     var p = (kini - lalu) / lalu * 100, arah = p > 0.5 ? 'naik' : p < -0.5 ? 'turun' : 'datar';
     return '<span class="' + (kelas || 'd') + ' ' + arah + '">' + (arah === 'naik' ? '▲ ' : arah === 'turun' ? '▼ ' : '') + koma1(Math.abs(p)) + '%</span>';
   }
+  /** Selisih dua persentase, dalam poin. */
+  function htmlDeltaPoin(a, b) {
+    if (a === null || b === null) return '<span class="d datar">Belum ada pembanding</span>';
+    var d = a - b, arah = d > 0.05 ? 'naik' : d < -0.05 ? 'turun' : 'datar';
+    return '<span class="d ' + arah + '">' + (arah === 'naik' ? '▲ ' : arah === 'turun' ? '▼ ' : '') + koma1(Math.abs(d)) + ' poin</span>';
+  }
+  function bagi(a, b) { return b ? a / b : null; }
 
   function pilihanFilter() {
     var m = S.master || { spt: [], toko: [], brand: [] };
@@ -376,11 +386,51 @@
     return '<div class="saring" style="grid-template-columns:repeat(' + kol.length + ',minmax(0,1fr))">' + kol.join('') + '</div>';
   }
 
+  /* ---------- target bulanan (sheet Daftar Pilihan kolom H:K) ---------- */
+  function targetBulan(ym, spt) {
+    var cocok = (S.target || []).filter(function (x) { return x.b === ym; });
+    if (spt) { var s = cocok.filter(function (x) { return sm(x.spt, spt); })[0]; return s ? s.gmv : 0; }
+    var tim = cocok.filter(function (x) { return !x.spt; })[0];
+    if (tim && tim.gmv) return tim.gmv;
+    return cocok.reduce(function (a, x) { return a + (x.spt ? x.gmv : 0); }, 0);
+  }
+  /** Target yang berlaku untuk tampilan sekarang. Target tidak dipecah per DEC/brand, jadi 0 bila filter itu aktif. */
+  function targetAktif(ym) {
+    if (S.filter.dec || S.filter.brand) return 0;
+    if (!admin()) return targetBulan(ym, S.user.nama);
+    return targetBulan(ym, S.filter.spt || '');
+  }
+  /** Capaian bulan berjalan terhadap target: nilai s.d. hari ini, proyeksi run-rate, kebutuhan per hari. */
+  function statusTarget() {
+    var ym = S.hariIni.slice(0, 7), tgt = targetAktif(ym);
+    if (!tgt) return null;
+    var mtd = trxDi(ym + '-01', S.hariIni).reduce(function (a, t) { return a + t.nilai; }, 0);
+    var hariKe = Number(S.hariIni.slice(8)), nHari = hariDalamBulan(ym), sisaHari = nHari - hariKe;
+    var proy = mtd / hariKe * nHari, kurang = Math.max(0, tgt - mtd);
+    var lv = mtd >= tgt || proy >= tgt ? 'baik' : proy >= tgt * 0.85 ? 'awas' : 'risiko';
+    return { ym: ym, tgt: tgt, mtd: mtd, hariKe: hariKe, nHari: nHari, sisaHari: sisaHari, proy: proy, kurang: kurang,
+      perHari: sisaHari > 0 ? kurang / sisaHari : kurang, ideal: hariKe / nHari, lv: lv };
+  }
+
+  /* ---------- leads customer pada periode ---------- */
+  function leadsDi(a, z) {
+    var f = S.filter, d = (S.leads && S.leads.daftar) || [];
+    return d.filter(function (l) {
+      return l.tgl >= a && l.tgl <= z && l.baru !== false && !l.tunda && (!f.spt || sm(l.spt, f.spt)) && (!f.dec || sm(l.toko, f.dec));
+    });
+  }
+  function jumlahBeli(ld) { return ld.filter(function (l) { return l.status === 'Beli'; }).length; }
+
+  var LV = {
+    risiko: { label: 'Perlu tindakan', ik: 'awas' },
+    awas: { label: 'Perhatikan', ik: 'awas' },
+    baik: { label: 'Bagus', ik: 'ok' },
+    info: { label: 'Info', ik: 'banding' }
+  };
+
   function htmlBeranda() {
     var f = S.filter, r = rentang();
-    var tr = trxDi(r.a, r.z), kj = kunjDi(r.a, r.z), kini = ringkas(tr, kj);
-    var lalu = ringkas(trxDi(r.pa, r.pz), kunjDi(r.pa, r.pz));
-    var h = '<div class="segmen" role="tablist">' + [['hari', 'Hari ini'], ['minggu', 'Minggu ini'], ['bulan', 'Bulan ini'], ['kustom', 'Custom']].map(function (p) {
+    var h = '<div class="db-kontrol db-penuh"><div class="segmen" role="tablist">' + [['hari', 'Hari ini'], ['minggu', 'Minggu ini'], ['bulan', 'Bulan ini'], ['kustom', 'Custom']].map(function (p) {
       return '<button data-a="periode" data-p="' + p[0] + '" class="' + (f.periode === p[0] ? 'aktif' : '') + '">' + p[1] + '</button>';
     }).join('') + '</div>';
     if (f.periode === 'kustom') {
@@ -388,60 +438,171 @@
         '<div class="medan"><label for="fsampai">Sampai</label><input class="masukan" id="fsampai" type="date" data-i="filterTgl" data-f="sampai" value="' + esc(f.sampai) + '" max="' + S.hariIni + '"></div></div>';
     }
     h += pilihanFilter();
+    if (f.spt || f.dec || f.brand) h += '<button class="db-reset" data-a="dbReset">Hapus filter: ' + esc([f.spt, f.dec, f.brand].filter(Boolean).join(' · ')) + ' ✕</button>';
+    h += '</div>';
 
-    if (!S.pernahMuat) return h + '<div class="kartu kosong"><div class="putar" style="margin:0 auto 12px"></div>Mengambil data dari spreadsheet…</div>';
+    if (!S.pernahMuat) return '<div class="dasbor">' + h + '<div class="kartu kosong db-penuh"><div class="putar" style="margin:0 auto 12px"></div>Mengambil data dari spreadsheet…</div></div>';
+    if (!semuaTrx().length) return '<div class="dasbor">' + h + '<div class="kartu kosong db-penuh">' + IK.kotak + '<b>Belum ada transaksi</b>Catat penjualan pertama dengan tombol + di bawah.</div></div>';
 
-    var labelPeriode = f.periode === 'hari' ? 'hari ini' : f.periode === 'minggu' ? 'minggu ini' : f.periode === 'bulan' ? labelYm(S.hariIni.slice(0, 7)) : tglPendek(r.a) + ' – ' + tglPendek(r.z);
-    var p = lalu.nilai ? (kini.nilai - lalu.nilai) / lalu.nilai * 100 : null;
-    h += '<section class="utama"><div class="label">Total nilai order ' + esc(labelPeriode) + '</div><div class="angka">' + rp(kini.nilai) + '</div>' +
-      '<span class="banding">' + (p === null ? (kini.nilai ? 'Belum ada pembanding' : 'Belum ada transaksi') : (p >= 0 ? IK.naik : IK.turun) + koma1(Math.abs(p)) + '% dibanding ' + esc(r.banding)) + '</span>' +
-      percik(r) + '</section>';
-
-    var konv = kini.peng ? kini.n / kini.peng * 100 : null, konvLalu = lalu.peng ? lalu.n / lalu.peng * 100 : null;
-    h += '<div class="kpi">' +
-      '<div class="kartu"><div class="n">' + kini.n + '</div><div class="l">Transaksi</div>' + htmlDelta(kini.n, lalu.n) + '</div>' +
-      '<div class="kartu"><div class="n">' + titik(kini.qty) + '</div><div class="l">Unit terjual</div>' + htmlDelta(kini.qty, lalu.qty) + '</div>' +
-      '<div class="kartu"><div class="n">' + titik(kini.peng) + '</div><div class="l">Pengunjung DEC</div>' + htmlDelta(kini.peng, lalu.peng) + '</div>' +
-      '<div class="kartu"><div class="n">' + (konv === null ? '–' : koma1(konv) + '%') + '</div><div class="l">Transaksi per pengunjung</div>' + (konv === null || konvLalu === null ? '<span class="d datar">Isi pengunjung di laporan harian</span>' : htmlDelta(konv, konvLalu)) + '</div></div>';
-
-    if (!semuaTrx().length) {
-      return h + '<div class="kartu kosong">' + IK.kotak + '<b>Belum ada transaksi</b>Catat penjualan pertama dengan tombol + di bawah.</div>';
-    }
-
-    h += kartuTren(r);
-    h += kartuBandingBulan();
-
-    var perBrand = kelompok(tr, function (t) { return t.brand || 'Tanpa brand'; });
-    h += '<section class="kartu"><div class="judul-baris"><h2>Nilai per brand</h2><span class="ket">' + esc(labelPeriode) + '</span></div>' +
-      (perBrand.length ? hbar(perBrand, function (x) { return warnaBrand(x.k); }, true) : kosongKecil()) + '</section>';
-
-    var perKat = kelompok(tr, function (t) { return t.kat || 'Lainnya'; });
-    h += '<section class="kartu"><div class="judul-baris"><h2>Nilai per kategori barang</h2><span class="ket">' + esc(labelPeriode) + '</span></div>' + (perKat.length ? hbar(perKat) : kosongKecil()) + '</section>';
-
-    if (admin() && !f.spt) {
-      var perSpt = kelompok(tr, function (t) { return t.spt || '-'; });
-      h += '<section class="kartu"><div class="judul-baris"><h2>Nilai per SPT</h2><span class="ket">' + esc(labelPeriode) + '</span></div>' + (perSpt.length ? hbar(perSpt) : kosongKecil()) + '</section>';
-    }
-    if (!f.dec) {
-      var perDec = kelompok(tr, function (t) { return t.dec || '-'; });
-      h += '<section class="kartu"><div class="judul-baris"><h2>Nilai per DEC</h2><span class="ket">' + esc(labelPeriode) + '</span></div>' + (perDec.length ? hbar(perDec.slice(0, 8)) : kosongKecil()) + '</section>';
-    }
-    h += kartuWawasan(r, tr, kini, lalu, perBrand);
-    return h;
+    var tr = trxDi(r.a, r.z), trL = trxDi(r.pa, r.pz);
+    var C = {
+      r: r, tr: tr, trL: trL, kini: ringkas(tr, kunjDi(r.a, r.z)), lalu: ringkas(trL, kunjDi(r.pa, r.pz)),
+      ld: leadsDi(r.a, r.z), ldL: leadsDi(r.pa, r.pz), st: statusTarget(),
+      label: f.periode === 'hari' ? 'hari ini' : f.periode === 'minggu' ? 'minggu ini' : f.periode === 'bulan' ? labelYm(S.hariIni.slice(0, 7)) : tglPendek(r.a) + ' – ' + tglPendek(r.z)
+    };
+    var htTarget = kartuTarget(C); C.adaTarget = !!htTarget;
+    h += kartuHero(C) + htTarget + kartuKpi(C) + kartuSorotan(C) + kartuTren(r) + kartuBandingBulan(C) +
+      (admin() && !f.spt ? kartuPapanSpt(C) : kartuPosisi(C)) + kartuToko(C) + kartuFunnel(C) + kartuMix(C) + kartuBulanan();
+    return '<div class="dasbor">' + h + '</div>';
   }
   function kosongKecil() { return '<p class="ket" style="padding:6px 0 2px">Tidak ada transaksi pada periode dan filter ini.</p>'; }
 
-  /** Deret nilai per hari untuk rentang a..z. */
+  /* ---------- 1. panel utama: GMV, NMV, pembanding ---------- */
+  function kartuHero(C) {
+    var k = C.kini, l = C.lalu, p = persen(k.nilai, l.nilai);
+    var siapa = admin() ? (S.filter.spt ? esc(S.filter.spt) : 'Tim') : 'Kamu';
+    return '<section class="utama db-penuh"><div class="hero-atas"><div class="label">GMV ' + esc(C.label) + ' · ' + siapa + '</div>' +
+      '<span class="banding">' + (p === null ? (k.nilai ? 'Belum ada pembanding' : 'Belum ada transaksi') : (p >= 0 ? IK.naik : IK.turun) + koma1(Math.abs(p)) + '% vs ' + esc(C.r.banding)) + '</span></div>' +
+      '<div class="angka">' + rp(k.nilai) + '</div>' +
+      '<div class="hero-sub">' +
+        '<div><span>NMV</span><b>' + rpRingkas(k.real) + '</b><small>' + (k.nilai ? Math.round(k.real / k.nilai * 100) + '% dari GMV' : '–') + '</small></div>' +
+        '<div><span>Periode lalu</span><b>' + rpRingkas(l.nilai) + '</b><small>' + (l.nilai || k.nilai ? (k.nilai >= l.nilai ? '+' : '−') + rpRingkas(Math.abs(k.nilai - l.nilai)).slice(3) : '–') + '</small></div>' +
+        '<div><span>Transaksi</span><b>' + k.n + '</b><small>' + titik(k.qty) + ' unit</small></div>' +
+      '</div>' + percik(C.r) + '</section>';
+  }
+
+  /* ---------- 2. target bulan berjalan ---------- */
+  function kartuTarget(C) {
+    var st = C.st, ym = S.hariIni.slice(0, 7);
+    if (!st) {
+      if (!admin() || S.filter.dec || S.filter.brand) return '';
+      return '<section class="kartu db-target kosong-target"><div class="db-ik info">' + IK.kalender + '</div><div><b>Target ' + esc(labelYm(ym)) + ' belum diisi</b>' +
+        '<span>Isi di sheet Daily Report, tab Daftar Pilihan kolom H–K (bulan, TIM atau nama SPT, target GMV). Tekan muat ulang setelahnya.</span></div></section>';
+    }
+    var pct = st.mtd / st.tgt * 100, lebar = Math.min(100, pct), idl = st.ideal * 100;
+    var judul = st.lv === 'baik' ? 'Di jalur target' : st.lv === 'awas' ? 'Perlu dorongan' : 'Tertinggal dari target';
+    return '<section class="kartu db-target"><div class="judul-baris"><h2>Target ' + esc(labelYm(ym)) + (admin() && S.filter.spt ? ' · ' + esc(S.filter.spt) : '') + '</h2>' +
+      '<span class="status ' + st.lv + '">' + IK[LV[st.lv].ik] + judul + '</span></div>' +
+      '<div class="tg-angka"><b>' + Math.round(pct) + '%</b><span>' + rpRingkas(st.mtd) + ' dari ' + rpRingkas(st.tgt) + '</span></div>' +
+      '<div class="tg-rel" data-tip="' + esc('Capaian ' + Math.round(pct) + '%|' + rp(st.mtd) + ' dari ' + rp(st.tgt) + '|Posisi ideal hari ke-' + st.hariKe + ': ' + Math.round(idl) + '%') + '">' +
+        '<i class="' + st.lv + '" style="width:' + lebar.toFixed(1) + '%"></i><em style="left:' + idl.toFixed(1) + '%"></em></div>' +
+      '<div class="tg-skala"><span>0</span><span>Ideal hari ini ' + Math.round(idl) + '%</span><span>100%</span></div>' +
+      '<div class="tg-grid"><div><span>Proyeksi akhir bulan</span><b>' + rpRingkas(st.proy) + '</b><small>' + Math.round(st.proy / st.tgt * 100) + '% dari target</small></div>' +
+      '<div><span>' + (st.kurang ? 'Kekurangan' : 'Target tercapai') + '</span><b>' + (st.kurang ? rpRingkas(st.kurang) : '✓') + '</b><small>' + (st.kurang ? (st.sisaHari ? 'Rp ' + rpRingkas(st.perHari).slice(3) + ' per hari, ' + st.sisaHari + ' hari lagi' : 'hari terakhir bulan ini') : 'lebih ' + rpRingkas(st.mtd - st.tgt)) + '</small></div></div></section>';
+  }
+
+  /* ---------- 3. angka kunci ---------- */
+  function kartuKpi(C) {
+    var k = C.kini, l = C.lalu, aov = bagi(k.nilai, k.n), aovL = bagi(l.nilai, l.n);
+    var b = jumlahBeli(C.ld), bL = jumlahBeli(C.ldL), konv = C.ld.length ? b / C.ld.length * 100 : null, konvL = C.ldL.length ? bL / C.ldL.length * 100 : null;
+    var kunjKonv = k.peng ? k.n / k.peng * 100 : null, kunjKonvL = l.peng ? l.n / l.peng * 100 : null;
+    function ubin(warna, ik, n, label, delta) { return '<div class="ubin ' + warna + '"><div class="ub-ik">' + ik + '</div><div class="n">' + n + '</div><div class="l">' + label + '</div>' + delta + '</div>'; }
+    return '<div class="kpi' + (C.adaTarget ? ' samping' : ' db-penuh') + '">' +
+      ubin('w1', IK.struk, aov === null ? '–' : rpRingkas(aov), 'Rata-rata / transaksi', aov === null ? '<span class="d datar">Belum ada transaksi</span>' : htmlDelta(aov, aovL || 0)) +
+      ubin('w2', IK.kotak, titik(k.qty), 'Unit terjual', htmlDelta(k.qty, l.qty)) +
+      ubin('w3', IK.orang, titik(k.peng), 'Pengunjung DEC', htmlDelta(k.peng, l.peng)) +
+      ubin('w4', IK.toko, kunjKonv === null ? '–' : koma1(kunjKonv) + '%', 'Konversi pengunjung', kunjKonv === null ? '<span class="d datar">Isi pengunjung di laporan harian</span>' : htmlDeltaPoin(kunjKonv, kunjKonvL)) +
+      ubin('w5', IK.leads, titik(C.ld.length), 'Leads baru', htmlDelta(C.ld.length, C.ldL.length)) +
+      ubin('w6', IK.ok, konv === null ? '–' : koma1(konv) + '%', 'Leads → beli (' + b + ')', konv === null ? '<span class="d datar">Belum ada leads</span>' : htmlDeltaPoin(konv, konvL)) +
+      '</div>';
+  }
+
+  /* ---------- 4. sorotan otomatis ---------- */
+  function kartuSorotan(C) {
+    var li = [], k = C.kini, l = C.lalu, f = S.filter;
+    function tambah(lv, judul, isi, bobot) { li.push({ lv: lv, judul: judul, isi: isi, bobot: bobot || 0 }); }
+
+    var st = C.st;
+    if (st) {
+      if (st.lv === 'baik') tambah('baik', st.mtd >= st.tgt ? 'Target bulan ini sudah tercapai' : 'Proyeksi melampaui target', 'Capaian ' + Math.round(st.mtd / st.tgt * 100) + '% di hari ke-' + st.hariKe + '. Proyeksi akhir bulan ' + rpRingkas(st.proy) + '.', 5);
+      else tambah(st.lv, 'Proyeksi ' + Math.round(st.proy / st.tgt * 100) + '% dari target', 'Kurang ' + rpRingkas(st.kurang) + '. Perlu rata-rata ' + rpRingkas(st.perHari) + ' per hari selama ' + st.sisaHari + ' hari tersisa' + (st.mtd ? ', dibanding laju sekarang ' + rpRingkas(st.mtd / st.hariKe) + ' per hari.' : '.'), 9);
+    }
+
+    // penggerak naik/turunnya GMV: jumlah transaksi vs nilai rata-rata
+    if (l.nilai && k.n && l.n) {
+      var pG = persen(k.nilai, l.nilai), pN = persen(k.n, l.n), pA = persen(k.nilai / k.n, l.nilai / l.n);
+      var penggerak = Math.abs(pN) >= Math.abs(pA) ? 'jumlah transaksi (' + l.n + ' → ' + k.n + ')' : 'nilai rata-rata per transaksi (' + rpRingkas(l.nilai / l.n) + ' → ' + rpRingkas(k.nilai / k.n) + ')';
+      tambah(pG >= 0 ? 'baik' : pG < -15 ? 'risiko' : 'awas', 'GMV ' + (pG >= 0 ? 'naik ' : 'turun ') + koma1(Math.abs(pG)) + '% vs ' + C.r.banding, 'Penggerak utamanya ' + penggerak + '.', pG < -15 ? 8 : 4);
+    } else if (!k.n && l.n) tambah('risiko', 'Belum ada transaksi ' + C.label, 'Periode pembanding ada ' + l.n + ' transaksi senilai ' + rpRingkas(l.nilai) + '.', 8);
+
+    // SPT: kenaikan & penurunan terbesar (supervisor, tanpa filter SPT)
+    if (admin() && !f.spt && C.trL.length) {
+      var peta = {};
+      C.tr.forEach(function (t) { var o = peta[t.spt] || (peta[t.spt] = { a: 0, b: 0 }); o.a += t.nilai; });
+      C.trL.forEach(function (t) { var o = peta[t.spt] || (peta[t.spt] = { a: 0, b: 0 }); o.b += t.nilai; });
+      var ds = Object.keys(peta).map(function (s) { return { s: s, d: peta[s].a - peta[s].b, a: peta[s].a, b: peta[s].b }; }).sort(function (x, y) { return y.d - x.d; });
+      if (ds.length && ds[0].d > 0) tambah('baik', ds[0].s + ' tumbuh paling besar', 'Naik ' + rpRingkas(ds[0].d) + ' (' + rpRingkas(ds[0].b) + ' → ' + rpRingkas(ds[0].a) + ').', 3);
+      var bawah = ds[ds.length - 1];
+      if (bawah && bawah.d < 0) tambah(bawah.a === 0 ? 'risiko' : 'awas', bawah.s + ' turun paling dalam', 'Turun ' + rpRingkas(-bawah.d) + (bawah.b ? ' (' + Math.round(-bawah.d / bawah.b * 100) + '%)' : '') + ' vs ' + C.r.banding + '. Cek jadwal, stok display, dan follow-up leads-nya.', 7);
+    }
+
+    // DEC yang berhenti bertransaksi
+    if (!f.dec && C.trL.length) {
+      var kiniDec = {}; C.tr.forEach(function (t) { kiniDec[t.dec] = 1; });
+      var hilang = unik(C.trL.map(function (t) { return t.dec; })).filter(function (d) { return d && !kiniDec[d]; });
+      if (hilang.length) tambah('awas', hilang.length + ' DEC tanpa transaksi periode ini', hilang.slice(0, 5).join(', ') + (hilang.length > 5 ? ', …' : '') + '. Di periode pembanding DEC ini masih ada penjualan.', 6);
+    }
+
+    // pergeseran porsi brand
+    if (!f.brand && k.nilai && l.nilai) {
+      var pb = kelompok(C.tr, function (t) { return t.brand || 'Tanpa brand'; }), pbL = kelompok(C.trL, function (t) { return t.brand || 'Tanpa brand'; });
+      var geserMaks = null;
+      pb.concat(pbL).forEach(function (x) {
+        var a = (pb.filter(function (y) { return y.k === x.k; })[0] || { nilai: 0 }).nilai / k.nilai * 100, b = (pbL.filter(function (y) { return y.k === x.k; })[0] || { nilai: 0 }).nilai / l.nilai * 100;
+        if (!geserMaks || Math.abs(a - b) > Math.abs(geserMaks.d)) geserMaks = { k: x.k, d: a - b, a: a };
+      });
+      if (geserMaks && Math.abs(geserMaks.d) >= 5) tambah('info', 'Porsi ' + geserMaks.k + ' ' + (geserMaks.d > 0 ? 'naik ' : 'turun ') + koma1(Math.abs(geserMaks.d)) + ' poin', 'Sekarang ' + Math.round(geserMaks.a) + '% dari GMV ' + C.label + '.', 2);
+    }
+
+    // leads → closing
+    if (C.ld.length >= 5) {
+      var bl = jumlahBeli(C.ld), kv = bl / C.ld.length * 100;
+      tambah(kv >= 25 ? 'baik' : kv >= 10 ? 'info' : 'awas', koma1(kv) + '% leads berakhir beli', bl + ' dari ' + C.ld.length + ' leads ' + C.label + '. ' + (C.ld.length - bl) + ' customer belum beli bisa di-follow-up lewat tab Leads.', kv < 10 ? 5 : 2);
+    }
+    if (admin() && !f.spt && S.master && C.r.a >= ((S.leads && S.leads.mulai) || '9999')) {
+      var aktif = unik(kunjDi(C.r.a, C.r.z).filter(function (x) { return x.peng > 0; }).map(function (x) { return x.spt; }));
+      var nolLeads = aktif.filter(function (s) { return !C.ld.some(function (x) { return sm(x.spt, s); }); });
+      if (nolLeads.length) tambah('awas', 'Belum mencatat leads: ' + nolLeads.join(', '), 'Ada pengunjung di laporan harian, tapi belum ada data customer yang masuk.', 6);
+    }
+
+    // realisasi order lama
+    var batasLama = geser(S.hariIni, -30), awalLama = geser(S.hariIni, -150);
+    var lama = semuaTrx().filter(function (t) { return t.tgl <= batasLama && t.tgl >= awalLama && lolosTrx(t); });
+    var belumReal = lama.filter(function (t) { return !t.real; });
+    if (lama.length && belumReal.length) {
+      var nb = belumReal.reduce(function (a, t) { return a + t.nilai; }, 0);
+      tambah(belumReal.length / lama.length > 0.5 ? 'awas' : 'info', belumReal.length + ' order > 30 hari belum ada realisasi', rpRingkas(nb) + ' GMV (order 30–150 hari lalu) belum tercatat NMV-nya. Isi kolom realisasi di sheet Invoice agar NMV akurat.', 4);
+    }
+
+    // hari paling produktif (8 minggu)
+    var hr = [0, 0, 0, 0, 0, 0, 0], totHr = 0;
+    trxDi(geser(S.hariIni, -55), S.hariIni).forEach(function (t) { hr[tgl(t.tgl).getUTCDay()] += t.nilai; totHr += t.nilai; });
+    if (totHr) {
+      var iMaks = hr.indexOf(Math.max.apply(null, hr));
+      tambah('info', HARI[iMaks] + ' paling produktif', Math.round(hr[iMaks] / totHr * 100) + '% GMV 8 minggu terakhir terjadi di hari ' + HARI[iMaks] + ' (rata-rata seharusnya 14%). ' + (admin() ? 'Pastikan jadwal SPT penuh di hari itu.' : 'Usahakan selalu masuk dan siap follow-up di hari itu.'), 1);
+    }
+
+    var urut = { risiko: 0, awas: 1, baik: 2, info: 3 };
+    li.sort(function (a, b) { return urut[a.lv] - urut[b.lv] || b.bobot - a.bobot; });
+    if (!li.length) return '';
+    return '<section class="kartu db-penuh"><div class="judul-baris"><h2>Sorotan</h2><span class="ket">dibaca otomatis dari data</span></div><ul class="sorot">' +
+      li.slice(0, 6).map(function (x) {
+        return '<li class="' + x.lv + '"><div class="db-ik ' + x.lv + '">' + IK[LV[x.lv].ik] + '</div><div><span class="lv">' + LV[x.lv].label + '</span><b>' + esc(x.judul) + '</b><p>' + esc(x.isi) + '</p></div></li>';
+      }).join('') + '</ul></section>';
+  }
+
+  /* ---------- deret waktu ---------- */
+  /** Deret GMV/NMV per hari untuk rentang a..z. */
   function deretHarian(a, z) {
     var peta = {}, out = [];
-    trxDi(a, z).forEach(function (t) { var o = peta[t.tgl] || (peta[t.tgl] = { v: 0, n: 0 }); o.v += t.nilai; o.n += 1; });
-    for (var d = a; d <= z; d = geser(d, 1)) out.push({ k: d, v: peta[d] ? peta[d].v : 0, n: peta[d] ? peta[d].n : 0 });
+    trxDi(a, z).forEach(function (t) { var o = peta[t.tgl] || (peta[t.tgl] = { v: 0, r: 0, n: 0 }); o.v += t.nilai; o.r += t.real || 0; o.n += 1; });
+    for (var d = a; d <= z; d = geser(d, 1)) out.push({ k: d, v: peta[d] ? peta[d].v : 0, r: peta[d] ? peta[d].r : 0, n: peta[d] ? peta[d].n : 0 });
     return out;
   }
   function deretBulanan(jumlah) {
     var ym = S.hariIni.slice(0, 7), peta = {}, out = [];
-    semuaTrx().forEach(function (t) { if (!lolosTrx(t)) return; var k = t.tgl.slice(0, 7), o = peta[k] || (peta[k] = { v: 0, n: 0 }); o.v += t.nilai; o.n += 1; });
-    for (var i = jumlah - 1; i >= 0; i--) { var k = geserBulan(ym, -i); out.push({ k: k, v: peta[k] ? peta[k].v : 0, n: peta[k] ? peta[k].n : 0 }); }
+    semuaTrx().forEach(function (t) { if (!lolosTrx(t)) return; var k = t.tgl.slice(0, 7), o = peta[k] || (peta[k] = { v: 0, r: 0, n: 0, q: 0 }); o.v += t.nilai; o.r += t.real || 0; o.n += 1; o.q += t.qty; });
+    for (var i = jumlah - 1; i >= 0; i--) { var k = geserBulan(ym, -i), o = peta[k] || { v: 0, r: 0, n: 0, q: 0 }; out.push({ k: k, v: o.v, r: o.r, n: o.n, q: o.q }); }
     while (out.length > 3 && !out[0].v) out.shift();
     return out;
   }
@@ -451,13 +612,16 @@
     var a = r.a, z = r.z;
     if (selisih(a, z) < 6) a = geser(z, -13);
     var d = deretHarian(a, z), maks = Math.max.apply(null, d.map(function (x) { return x.v; }));
-    if (!maks) return '<div style="height:20px"></div>';
-    var W = 320, T = 56, n = d.length, pts = d.map(function (x, i) { return [(i / (n - 1)) * W, T - 6 - (x.v / maks) * (T - 14)]; });
+    if (!maks) return '<div style="height:18px"></div>';
+    var W = 320, T = 52, n = d.length, pts = d.map(function (x, i) { return [(i / (n - 1)) * W, T - 6 - (x.v / maks) * (T - 14)]; });
     var jalur = pts.map(function (p, i) { return (i ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1); }).join(' ');
     return '<svg class="percik" viewBox="0 0 ' + W + ' ' + T + '" preserveAspectRatio="none" aria-hidden="true">' +
       '<path d="' + jalur + ' L' + W + ' ' + T + ' L0 ' + T + ' Z" fill="rgba(255,255,255,.16)"/><path d="' + jalur + '" fill="none" stroke="rgba(255,255,255,.9)" stroke-width="2" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg>';
   }
 
+  /* ---------- 5. tren GMV & NMV ---------- */
+  /** Lebar kanvas grafik: di layar lebar kartu lebih besar, jadi kanvas dilebarkan agar huruf sumbu tidak ikut membesar. */
+  function lebarGrafik() { return window.innerWidth >= 900 ? 460 : 320; }
   function kartuTren(r) {
     var bulanan = S.tren === 'bulanan', d, ket;
     if (bulanan) { d = deretBulanan(12); ket = d.length + ' bulan terakhir'; }
@@ -468,26 +632,33 @@
       else ket = tglPendek(a) + ' – ' + tglPendek(z);
       d = deretHarian(a, z);
     }
-    return '<section class="kartu"><div class="judul-baris"><h2>Tren nilai order</h2><div class="segmen kecil" style="width:150px">' +
+    var tG = d.reduce(function (s, x) { return s + x.v; }, 0), tR = d.reduce(function (s, x) { return s + x.r; }, 0);
+    return '<section class="kartu"><div class="judul-baris"><h2>Tren GMV &amp; NMV</h2><div class="segmen kecil" style="width:150px">' +
       '<button data-a="tren" data-t="harian" class="' + (bulanan ? '' : 'aktif') + '">Harian</button><button data-a="tren" data-t="bulanan" class="' + (bulanan ? 'aktif' : '') + '">Bulanan</button></div></div>' +
+      '<div class="legenda"><span><i class="kotak gmv"></i>GMV ' + rpRingkas(tG) + '</span><span><i class="kotak nmv"></i>NMV ' + rpRingkas(tR) + (tG ? ' (' + Math.round(tR / tG * 100) + '%)' : '') + '</span></div>' +
       grafikBatang(d, bulanan) + '<div class="ket" style="margin-top:6px">' + esc(ket) + '. Sentuh batang untuk melihat angkanya.</div></section>';
   }
 
   function grafikBatang(d, bulanan) {
-    var W = 320, T = 150, kiri = 4, atas = 14, bawah = 20, n = d.length;
+    var W = lebarGrafik(), T = 156, kiri = 4, atas = 14, bawah = 20, n = d.length;
     var maks = Math.max.apply(null, d.map(function (x) { return x.v; })) || 1;
-    var lebar = (W - kiri * 2) / n, tb = Math.max(2, Math.min(18, lebar - 2)), tinggi = T - atas - bawah;
-    var h = '<svg class="grafik" viewBox="0 0 ' + W + ' ' + T + '" role="img" aria-label="Grafik batang nilai order ' + (bulanan ? 'per bulan' : 'per hari') + '">';
+    var lebar = (W - kiri * 2) / n, tb = Math.max(2, Math.min(bulanan ? 22 : 16, lebar - 2)), tinggi = T - atas - bawah;
+    function batang(cx, w, nilai, kelas) {
+      var bh = nilai ? Math.max(3, nilai / maks * tinggi) : 0;
+      if (!bh) return '';
+      var y = T - bawah - bh, rr = Math.min(4, w / 2), x0 = cx - w / 2, x1 = cx + w / 2;
+      return '<path class="' + kelas + '" pointer-events="none" d="M' + x0.toFixed(1) + ' ' + (T - bawah) + ' V' + (y + rr).toFixed(1) + ' Q' + x0.toFixed(1) + ' ' + y.toFixed(1) + ' ' + (x0 + rr).toFixed(1) + ' ' + y.toFixed(1) +
+        ' H' + (x1 - rr).toFixed(1) + ' Q' + x1.toFixed(1) + ' ' + y.toFixed(1) + ' ' + x1.toFixed(1) + ' ' + (y + rr).toFixed(1) + ' V' + (T - bawah) + ' Z"/>';
+    }
+    var h = '<svg class="grafik" viewBox="0 0 ' + W + ' ' + T + '" role="img" aria-label="Grafik batang GMV dan NMV ' + (bulanan ? 'per bulan' : 'per hari') + '">';
     h += '<line class="sumbu" x1="0" x2="' + W + '" y1="' + atas + '" y2="' + atas + '" stroke-dasharray="2 4"/><line class="sumbu" x1="0" x2="' + W + '" y1="' + (T - bawah) + '" y2="' + (T - bawah) + '"/>';
     h += '<text x="0" y="' + (atas - 4) + '">' + rpRingkas(maks) + '</text>';
     var langkah = Math.ceil(n / 6);
     d.forEach(function (x, i) {
-      var cx = kiri + lebar * i + lebar / 2, bh = x.v ? Math.max(3, x.v / maks * tinggi) : 0, y = T - bawah - bh, rr = Math.min(4, tb / 2);
-      var judul = bulanan ? labelYm(x.k) : tglLabel(x.k), ini = bulanan ? x.k === S.hariIni.slice(0, 7) : x.k === S.hariIni;
-      var tip = judul + '|' + rp(x.v) + '|' + x.n + ' transaksi';
+      var cx = kiri + lebar * i + lebar / 2, judul = bulanan ? labelYm(x.k) : tglLabel(x.k);
+      var tip = judul + '|GMV ' + rp(x.v) + '|NMV ' + rp(x.r) + (x.v ? ' (' + Math.round(x.r / x.v * 100) + '%)' : '') + '|' + x.n + ' transaksi';
       h += '<rect class="kena" data-tip="' + esc(tip) + '" x="' + (cx - lebar / 2).toFixed(1) + '" y="0" width="' + lebar.toFixed(1) + '" height="' + (T - bawah) + '"/>';
-      if (bh) h += '<path class="batang' + (ini ? '' : ' redup') + '" pointer-events="none" d="M' + (cx - tb / 2).toFixed(1) + ' ' + (T - bawah) + ' V' + (y + rr).toFixed(1) + ' Q' + (cx - tb / 2).toFixed(1) + ' ' + y.toFixed(1) + ' ' + (cx - tb / 2 + rr).toFixed(1) + ' ' + y.toFixed(1) +
-        ' H' + (cx + tb / 2 - rr).toFixed(1) + ' Q' + (cx + tb / 2).toFixed(1) + ' ' + y.toFixed(1) + ' ' + (cx + tb / 2).toFixed(1) + ' ' + (y + rr).toFixed(1) + ' V' + (T - bawah) + ' Z"/>';
+      h += batang(cx, tb, x.v, 'batang') + batang(cx, Math.max(2, tb * 0.46), Math.min(x.r, x.v), 'batang nmv');
       if (i % langkah === 0 || i === n - 1) {
         var lab = bulanan ? BLN[Number(x.k.slice(5, 7)) - 1] : String(Number(x.k.slice(8)));
         if (i === n - 1 && (n - 1) % langkah !== 0 && (n - 1) % langkah < langkah / 2) return;
@@ -497,10 +668,10 @@
     return h + '</svg>';
   }
 
-  /** Akumulasi nilai order: bulan ini vs bulan lalu, tanggal demi tanggal. */
-  function kartuBandingBulan() {
+  /* ---------- 6. akumulasi bulan ini vs bulan lalu (+ jalur target) ---------- */
+  function kartuBandingBulan(C) {
     var ym = S.hariIni.slice(0, 7), lalu = geserBulan(ym, -1), hariIni = Number(S.hariIni.slice(8));
-    var nH = Math.max(hariDalamBulan(ym), hariDalamBulan(lalu));
+    var nIni = hariDalamBulan(ym), nH = Math.max(nIni, hariDalamBulan(lalu));
     function kumulatif(b, sampai) {
       var per = {}, out = [], jml = 0;
       semuaTrx().forEach(function (t) { if (t.tgl.slice(0, 7) === b && lolosTrx(t)) per[Number(t.tgl.slice(8))] = (per[Number(t.tgl.slice(8))] || 0) + t.nilai; });
@@ -509,26 +680,155 @@
     }
     var A = kumulatif(ym, hariIni), B = kumulatif(lalu, hariDalamBulan(lalu));
     var akhirA = A[A.length - 1] || 0, akhirB = B[B.length - 1] || 0, samaTgl = B[Math.min(hariIni, B.length) - 1] || 0;
-    var maks = Math.max(akhirA, akhirB) || 1;
-    var W = 320, T = 160, atas = 16, bawah = 20, kanan = 6;
+    var tgt = C.st ? C.st.tgt : 0, proy = C.st ? C.st.proy : 0;
+    var maks = Math.max(akhirA, akhirB, tgt) || 1;
+    var W = lebarGrafik(), T = 164, atas = 16, bawah = 20, kanan = 6;
     function x(i) { return (i - 1) / (nH - 1) * (W - kanan); }
     function y(v) { return T - bawah - v / maks * (T - atas - bawah); }
     function jalur(arr) { return arr.map(function (v, i) { return (i ? 'L' : 'M') + x(i + 1).toFixed(1) + ' ' + y(v).toFixed(1); }).join(' '); }
-    var h = '<svg class="grafik" viewBox="0 0 ' + W + ' ' + T + '" role="img" aria-label="Grafik akumulasi nilai order bulan ini dibanding bulan lalu">';
+    var h = '<svg class="grafik" viewBox="0 0 ' + W + ' ' + T + '" role="img" aria-label="Grafik akumulasi GMV bulan ini dibanding bulan lalu">';
     h += '<line class="sumbu" x1="0" x2="' + W + '" y1="' + atas + '" y2="' + atas + '" stroke-dasharray="2 4"/><line class="sumbu" x1="0" x2="' + W + '" y1="' + (T - bawah) + '" y2="' + (T - bawah) + '"/><text x="0" y="' + (atas - 4) + '">' + rpRingkas(maks) + '</text>';
+    if (tgt) h += '<path d="M' + x(1).toFixed(1) + ' ' + y(tgt / nIni).toFixed(1) + ' L' + x(nIni).toFixed(1) + ' ' + y(tgt).toFixed(1) + '" fill="none" stroke="var(--peringatan)" stroke-width="1.5" stroke-dasharray="2 3"/>' +
+      '<text x="' + (x(nIni) - 2).toFixed(1) + '" y="' + (y(tgt) - 5).toFixed(1) + '" text-anchor="end">Target</text>';
     h += '<path d="' + jalur(B) + '" fill="none" stroke="var(--seri-lain)" stroke-width="2" stroke-dasharray="5 4" stroke-linejoin="round"/>';
+    if (C.st && A.length < nIni && akhirA) h += '<path d="M' + x(A.length).toFixed(1) + ' ' + y(akhirA).toFixed(1) + ' L' + x(nIni).toFixed(1) + ' ' + y(Math.min(proy, maks)).toFixed(1) + '" fill="none" stroke="var(--indigo)" stroke-width="1.5" stroke-dasharray="1 4" stroke-linecap="round"/>';
     h += '<path d="' + jalur(A) + '" fill="none" stroke="var(--indigo)" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>';
     h += '<circle cx="' + x(A.length).toFixed(1) + '" cy="' + y(akhirA).toFixed(1) + '" r="5" fill="var(--indigo)" stroke="#fff" stroke-width="2"/>';
     [1, 8, 15, 22, nH].forEach(function (i) { h += '<text x="' + x(i).toFixed(1) + '" y="' + (T - 5) + '" text-anchor="' + (i === 1 ? 'start' : i === nH ? 'end' : 'middle') + '">' + i + '</text>'; });
     for (var i = 1; i <= nH; i++) {
-      var tip = 'Tanggal ' + i + '|Bulan ini: ' + (i <= A.length ? rp(A[i - 1]) : 'belum berjalan') + '|Bulan lalu: ' + (i <= B.length ? rp(B[i - 1]) : '–');
+      var tip = 'Tanggal ' + i + '|Bulan ini: ' + (i <= A.length ? rp(A[i - 1]) : 'belum berjalan') + '|Bulan lalu: ' + (i <= B.length ? rp(B[i - 1]) : '–') + (tgt && i <= nIni ? '|Jalur target: ' + rp(tgt * i / nIni) : '');
       h += '<rect class="kena" data-tip="' + esc(tip) + '" x="' + (x(i) - (W / nH) / 2).toFixed(1) + '" y="0" width="' + (W / nH).toFixed(1) + '" height="' + (T - bawah) + '"/>';
     }
     h += '</svg>';
     var beda = akhirA - samaTgl;
-    return '<section class="kartu"><div class="judul-baris"><h2>Bulan ini dibanding bulan lalu</h2></div>' +
-      '<div class="legenda"><span><i></i>' + esc(labelYm(ym)) + ' ' + rpRingkas(akhirA) + '</span><span><i class="lalu"></i>' + esc(labelYm(lalu)) + ' ' + rpRingkas(akhirB) + '</span></div>' + h +
-      '<div class="ket" style="margin-top:6px">Sampai tanggal ' + hariIni + ': ' + (samaTgl || akhirA ? (beda >= 0 ? 'lebih tinggi ' : 'lebih rendah ') + rpRingkas(Math.abs(beda)) + ' dari bulan lalu di tanggal yang sama.' : 'belum ada transaksi di kedua bulan.') + '</div></section>';
+    return '<section class="kartu"><div class="judul-baris"><h2>Laju bulan ini</h2><span class="ket">akumulasi GMV</span></div>' +
+      '<div class="legenda"><span><i></i>' + esc(labelYm(ym)) + ' ' + rpRingkas(akhirA) + '</span><span><i class="lalu"></i>' + esc(labelYm(lalu)) + ' ' + rpRingkas(akhirB) + '</span>' + (tgt ? '<span><i class="tgt"></i>Target ' + rpRingkas(tgt) + '</span>' : '') + '</div>' + h +
+      '<div class="ket" style="margin-top:6px">Sampai tanggal ' + hariIni + ': ' + (samaTgl || akhirA ? (beda >= 0 ? 'lebih tinggi ' : 'lebih rendah ') + rpRingkas(Math.abs(beda)) + ' dari bulan lalu di tanggal yang sama.' : 'belum ada transaksi di kedua bulan.') + (C.st ? ' Garis titik = proyeksi laju sekarang.' : '') + '</div></section>';
+  }
+
+  /* ---------- 7. papan SPT (supervisor) ---------- */
+  function barisPapan(i, nama, sub, nilai, delta, lebar, warnaBar, aksi, tip) {
+    return '<li><button class="pp-baris"' + aksi + '><span class="no' + (i < 3 ? ' top' + (i + 1) : '') + '">' + (i + 1) + '</span>' +
+      '<span class="nm"><b>' + esc(nama) + '</b><small>' + sub + '</small><span class="bar"' + (tip ? ' data-tip="' + esc(tip) + '"' : '') + '><i class="' + (warnaBar || '') + '" style="width:' + Math.max(0, Math.min(100, lebar)).toFixed(1) + '%"></i></span></span>' +
+      '<span class="nl"><b>' + nilai + '</b>' + delta + '</span></button></li>';
+  }
+  function kartuPapanSpt(C) {
+    var ym = S.hariIni.slice(0, 7), bulan = S.filter.periode === 'bulan' && !S.filter.dec && !S.filter.brand;
+    var nama = unik(((S.master && S.master.spt) || []).concat(C.tr.map(function (t) { return t.spt; })));
+    var rows = nama.map(function (s) {
+      var a = C.tr.filter(function (t) { return sm(t.spt, s); }), b = C.trL.filter(function (t) { return sm(t.spt, s); }), ld = C.ld.filter(function (l) { return sm(l.spt, s); });
+      var g = a.reduce(function (x, t) { return x + t.nilai; }, 0);
+      return { s: s, g: g, gL: b.reduce(function (x, t) { return x + t.nilai; }, 0), n: a.length, ld: ld.length, beli: jumlahBeli(ld), tgt: bulan ? targetBulan(ym, s) : 0 };
+    }).sort(function (x, y) { return y.g - x.g; });
+    var maks = Math.max.apply(null, rows.map(function (x) { return x.g; })) || 1, ada = rows.some(function (x) { return x.tgt; });
+    return '<section class="kartu"><div class="judul-baris"><h2>Papan SPT</h2><span class="ket">' + esc(C.label) + (ada ? ' · bar = % target' : '') + '</span></div><ol class="papan">' +
+      rows.map(function (x, i) {
+        var pct = x.tgt ? x.g / x.tgt * 100 : null;
+        var sub = x.n + ' trx · ' + x.ld + ' leads' + (x.ld ? ', ' + x.beli + ' beli' : '') + (pct !== null ? ' · <b class="pct">' + Math.round(pct) + '% target</b>' : '');
+        var warna = pct === null ? '' : pct >= Number(S.hariIni.slice(8)) / hariDalamBulan(ym) * 100 ? 'baik' : 'awas';
+        return barisPapan(i, x.s, sub, rpRingkas(x.g), htmlDelta(x.g, x.gL), pct !== null ? pct : x.g / maks * 100, warna, ' data-a="dbSpt" data-v="' + esc(x.s) + '"',
+          x.s + '|GMV ' + rp(x.g) + (x.tgt ? '|Target ' + rp(x.tgt) : '') + '|Pembanding ' + rp(x.gL));
+      }).join('') + '</ol><p class="ket" style="margin-top:8px">Sentuh nama untuk melihat dashboard SPT tersebut.</p></section>';
+  }
+
+  /* ---------- 7b. posisi SPT (tampilan SPT, atau supervisor yang memfilter satu SPT) ---------- */
+  function kartuPosisi(C) {
+    var nama = admin() ? S.filter.spt : S.user.nama, h = '';
+    if (admin() && nama) {
+      var semua = semuaTrx().filter(function (t) { return t.tgl >= C.r.a && t.tgl <= C.r.z && (!S.filter.dec || sm(t.dec, S.filter.dec)) && (!S.filter.brand || sm(t.brand || 'Tanpa brand', S.filter.brand)); });
+      var tim = kelompok(semua, function (t) { return t.spt || '-'; }), tot = tim.reduce(function (a, x) { return a + x.nilai; }, 0);
+      var pos = tim.map(function (x) { return x.k.toLowerCase(); }).indexOf(nama.toLowerCase());
+      h += '<div class="pos-grid"><div><span>Peringkat GMV</span><b>' + (pos < 0 ? '–' : '#' + (pos + 1)) + '</b><small>dari ' + tim.length + ' SPT bertransaksi</small></div>' +
+        '<div><span>Kontribusi ke tim</span><b>' + (tot ? Math.round(C.kini.nilai / tot * 100) : 0) + '%</b><small>' + rpRingkas(C.kini.nilai) + ' dari ' + rpRingkas(tot) + '</small></div></div>';
+    }
+    var rank = S.leads && S.leads.rank;
+    if (rank && rank.length) {
+      var urut = rank.slice().sort(function (a, b) { return b.bulan - a.bulan; }), iSaya = -1;
+      urut.forEach(function (x, i) { if (sm(x.spt, nama)) iSaya = i; });
+      var maks = Math.max.apply(null, urut.map(function (x) { return x.bulan; })) || 1;
+      h += '<div class="lbl-kecil">Peringkat leads ' + esc(labelYm(S.leads.bulan || S.hariIni.slice(0, 7))) + (iSaya >= 0 ? ': kamu #' + (iSaya + 1) : '') + '</div><ol class="papan">' +
+        urut.slice(0, 5).map(function (x, i) {
+          return barisPapan(i, x.spt + (sm(x.spt, nama) ? ' (kamu)' : ''), x.beli + ' beli bulan ini', String(x.bulan), '<small>leads</small>', x.bulan / maks * 100, sm(x.spt, nama) ? 'saya' : '', ' tabindex="-1"', '');
+        }).join('') + '</ol>';
+      if (iSaya >= 5) h += '<p class="ket">Posisi kamu #' + (iSaya + 1) + ' dengan ' + urut[iSaya].bulan + ' leads.</p>';
+    }
+    if (!h) return '';
+    return '<section class="kartu"><div class="judul-baris"><h2>' + (admin() ? 'Posisi ' + esc(nama) : 'Posisi kamu') + '</h2>' + (admin() ? '<button class="tautan" data-a="dbReset">Semua SPT</button>' : '') + '</div>' + h + '</section>';
+  }
+
+  /* ---------- 8. DEC / toko ---------- */
+  function kartuToko(C) {
+    if (S.filter.dec) return '';
+    var kj = kunjDi(C.r.a, C.r.z), nama = unik(C.tr.map(function (t) { return t.dec; }).concat(C.trL.map(function (t) { return t.dec; }), kj.map(function (k) { return k.toko; })));
+    var rows = nama.map(function (d) {
+      var a = C.tr.filter(function (t) { return sm(t.dec, d); });
+      return { d: d, g: a.reduce(function (x, t) { return x + t.nilai; }, 0), gL: C.trL.filter(function (t) { return sm(t.dec, d); }).reduce(function (x, t) { return x + t.nilai; }, 0), n: a.length,
+        peng: kj.filter(function (k) { return sm(k.toko, d); }).reduce(function (x, k) { return x + (k.peng || 0); }, 0) };
+    }).filter(function (x) { return x.g || x.gL || x.peng; }).sort(function (x, y) { return y.g - x.g || y.gL - x.gL; });
+    if (!rows.length) return '';
+    var maks = Math.max.apply(null, rows.map(function (x) { return x.g; })) || 1;
+    return '<section class="kartu"><div class="judul-baris"><h2>' + (admin() ? 'Performa DEC' : 'DEC kamu') + '</h2><span class="ket">' + esc(C.label) + '</span></div><ol class="papan">' +
+      rows.slice(0, 10).map(function (x, i) {
+        var sub = x.n + ' trx · ' + titik(x.peng) + ' pengunjung' + (x.peng ? ' · konv. ' + koma1(x.n / x.peng * 100) + '%' : '');
+        return barisPapan(i, x.d, (!x.g && x.gL ? '<span class="lencana luar">tanpa transaksi</span> ' : '') + sub, rpRingkas(x.g), htmlDelta(x.g, x.gL), x.g / maks * 100, 'teal', ' data-a="dbDec" data-v="' + esc(x.d) + '"',
+          x.d + '|GMV ' + rp(x.g) + '|Pembanding ' + rp(x.gL));
+      }).join('') + '</ol></section>';
+  }
+
+  /* ---------- 9. corong pengunjung → leads → beli ---------- */
+  function kartuFunnel(C) {
+    var mulai = (S.leads && S.leads.mulai) || '';
+    var b = jumlahBeli(C.ld), tahap = [
+      ['Pengunjung DEC', C.kini.peng, 'dari laporan harian'],
+      ['Leads tercatat', C.ld.length, C.kini.peng ? koma1(C.ld.length / C.kini.peng * 100) + '% pengunjung' : ''],
+      ['Leads beli', b, C.ld.length ? koma1(b / C.ld.length * 100) + '% leads' : ''],
+      ['Transaksi', C.kini.n, 'termasuk customer non-leads']
+    ];
+    var maks = Math.max.apply(null, tahap.map(function (x) { return x[1]; })) || 1;
+    var h = '<div class="corong">' + tahap.map(function (x, i) {
+      return '<div class="cr"><div class="cr-atas"><span>' + x[0] + '</span><b>' + titik(x[1]) + '</b></div><div class="cr-rel"><i class="c' + (i + 1) + '" style="width:' + Math.max(x[1] ? 2 : 0, x[1] / maks * 100).toFixed(1) + '%"></i></div><small>' + x[2] + '</small></div>';
+    }).join('') + '</div>';
+    if (admin() && !S.filter.spt && C.ld.length) {
+      var per = kelompokLeads(C.ld);
+      h += '<div class="lbl-kecil">Konversi leads per SPT</div><div class="tabel-mini">' + per.map(function (x) {
+        return '<div><span>' + esc(x.k) + '</span><span>' + x.n + ' leads</span><span>' + x.b + ' beli</span><b>' + Math.round(x.b / x.n * 100) + '%</b></div>';
+      }).join('') + '</div>';
+    }
+    if (mulai && C.r.a < mulai) h += '<p class="ket" style="margin-top:8px">Leads mulai dicatat ' + tglPendek(mulai) + ', jadi periode sebelum itu belum lengkap.</p>';
+    return '<section class="kartu"><div class="judul-baris"><h2>Leads → closing</h2><span class="ket">' + esc(C.label) + '</span></div>' + h + '</section>';
+  }
+  function kelompokLeads(ld) {
+    var m = {}, out = [];
+    ld.forEach(function (l) { var k = l.spt || '-'; if (!m[k]) { m[k] = { k: k, n: 0, b: 0 }; out.push(m[k]); } m[k].n += 1; if (l.status === 'Beli') m[k].b += 1; });
+    return out.sort(function (a, b) { return b.b / b.n - a.b / a.n || b.n - a.n; });
+  }
+
+  /* ---------- 10. mix brand & produk ---------- */
+  function kartuMix(C) {
+    if (!C.tr.length) return '<section class="kartu"><div class="judul-baris"><h2>Mix brand &amp; produk</h2></div>' + kosongKecil() + '</section>';
+    var tot = C.kini.nilai || 1, totL = C.lalu.nilai || 0;
+    var pb = kelompok(C.tr, function (t) { return t.brand || 'Tanpa brand'; }), pbL = kelompok(C.trL, function (t) { return t.brand || 'Tanpa brand'; });
+    var h = '<div class="tumpuk" role="img" aria-label="Porsi GMV per brand">' + pb.map(function (x) {
+      return '<i style="flex:' + x.nilai + ';background:' + warnaBrand(x.k) + '" data-tip="' + esc(x.k + '|' + rp(x.nilai) + '|' + Math.round(x.nilai / tot * 100) + '% GMV, ' + x.qty + ' unit') + '"></i>';
+    }).join('') + '</div><div class="mix-leg">' + pb.map(function (x) {
+      var a = x.nilai / tot * 100, l = pbL.filter(function (y) { return y.k === x.k; })[0];
+      return '<div><span><i class="titik-seri" style="background:' + warnaBrand(x.k) + '"></i>' + esc(x.k) + '</span><b>' + Math.round(a) + '%</b><span class="ket">' + rpRingkas(x.nilai) + '</span>' + (totL ? htmlDeltaPoin(a, l ? l.nilai / totL * 100 : 0) : '') + '</div>';
+    }).join('') + '</div>';
+    var pk = kelompok(C.tr, function (t) { return t.kat || 'Lainnya'; });
+    h += '<div class="lbl-kecil">Per kategori</div>' + hbar(pk.slice(0, 5), null, true);
+    var sku = {}, urut = [];
+    C.tr.forEach(function (t) {
+      (t.items && t.items.length ? t.items.map(function (i) { return { k: i.s + (i.t ? ' ' + (i.t === 'Mattress Only' ? 'MO' : i.t) : ''), b: i.b, q: i.q, v: i.q * i.h }; }) : [{ k: t.produk, b: t.brand, q: t.qty, v: t.nilai }]).forEach(function (p) {
+        if (!p.k) return;
+        if (!sku[p.k]) { sku[p.k] = { k: p.k, b: p.b, q: 0, v: 0 }; urut.push(sku[p.k]); }
+        sku[p.k].q += p.q; sku[p.k].v += p.v;
+      });
+    });
+    urut.sort(function (a, b) { return b.v - a.v; });
+    if (urut.length) h += '<div class="lbl-kecil">Produk terlaris</div><ol class="top-produk">' + urut.slice(0, 5).map(function (p, i) {
+      return '<li><span class="no">' + (i + 1) + '</span><span class="nm"><i class="titik-seri" style="background:' + warnaBrand(p.b) + '"></i>' + esc(p.k) + '</span><span class="nl"><b>' + rpRingkas(p.v) + '</b><small>' + p.q + ' unit</small></span></li>';
+    }).join('') + '</ol>';
+    return '<section class="kartu"><div class="judul-baris"><h2>Mix brand &amp; produk</h2><span class="ket">' + esc(C.label) + '</span></div>' + h + '</section>';
   }
 
   function hbar(rows, warna, denganPersen) {
@@ -541,38 +841,23 @@
     }).join('') + '</div>';
   }
 
-  function kartuWawasan(r, tr, kini, lalu, perBrand) {
-    var li = [];
-    function butir(ik, judul, isi) { li.push('<li><div class="ik">' + ik + '</div><div><b>' + judul + '</b><span>' + isi + '</span></div></li>'); }
-    if (perBrand.length && perBrand[0].nilai) {
-      var tot = perBrand.reduce(function (a, x) { return a + x.nilai; }, 0);
-      butir(IK.piala, esc(perBrand[0].k) + ' menyumbang nilai terbesar', rp(perBrand[0].nilai) + ', ' + Math.round(perBrand[0].nilai / tot * 100) + '% dari total periode ini.');
-    }
-    // rata-rata bulanan dari bulan-bulan yang sudah selesai
-    var ymIni = S.hariIni.slice(0, 7), perBulan = {};
-    semuaTrx().forEach(function (t) { if (lolosTrx(t)) perBulan[t.tgl.slice(0, 7)] = (perBulan[t.tgl.slice(0, 7)] || 0) + t.nilai; });
-    var selesai = Object.keys(perBulan).filter(function (k) { return k < ymIni; });
-    if (selesai.length) {
-      var rata = selesai.reduce(function (a, k) { return a + perBulan[k]; }, 0) / selesai.length, ini = perBulan[ymIni] || 0;
-      butir(IK.kalender, 'Rata-rata ' + rpRingkas(rata) + ' per bulan', 'Dari ' + selesai.length + ' bulan yang sudah selesai. Bulan ini sudah ' + Math.round(ini / rata * 100) + '% dari rata-rata itu.');
-    }
-    if (kini.n) {
-      var aov = kini.nilai / kini.n, aovLalu = lalu.n ? lalu.nilai / lalu.n : 0;
-      butir(IK.struk, 'Rata-rata ' + rpRingkas(aov) + ' per transaksi', aovLalu ? (aov >= aovLalu ? 'Naik ' : 'Turun ') + koma1(Math.abs(aov - aovLalu) / aovLalu * 100) + '% dibanding ' + esc(r.banding) + ' (' + rpRingkas(aovLalu) + ').' : koma1(kini.qty / kini.n) + ' unit per transaksi.');
-    }
-    if (lalu.nilai || kini.nilai) {
-      var beda = kini.nilai - lalu.nilai;
-      butir(IK.banding, (beda >= 0 ? 'Lebih tinggi ' : 'Lebih rendah ') + rpRingkas(Math.abs(beda)), 'Periode ini ' + rpRingkas(kini.nilai) + ', ' + esc(r.banding) + ' ' + rpRingkas(lalu.nilai) + '. Transaksi ' + kini.n + ' dibanding ' + lalu.n + '.');
-    }
-    var sku = {};
-    tr.forEach(function (t) {
-      (t.items && t.items.length ? t.items.map(function (i) { return [i.s + (i.t ? ' ' + i.t : ''), i.q]; }) : [[t.produk, t.qty]]).forEach(function (p) { if (p[0]) sku[p[0]] = (sku[p[0]] || 0) + p[1]; });
-    });
-    var top = Object.keys(sku).sort(function (a, b) { return sku[b] - sku[a]; })[0];
-    if (top) butir(IK.kotak, esc(top) + ' paling banyak terjual', sku[top] + ' unit pada periode ini.');
-    if (kini.peng && kini.n) butir(IK.orang, koma1(kini.n / kini.peng * 100) + ' transaksi per 100 pengunjung', kini.n + ' transaksi dari ' + titik(kini.peng) + ' pengunjung yang tercatat di laporan harian.');
-    if (!li.length) return '';
-    return '<section class="kartu"><div class="judul-baris"><h2>Wawasan</h2></div><ul class="wawasan">' + li.join('') + '</ul></section>';
+  /* ---------- 11. perbandingan 6 bulan ---------- */
+  function kartuBulanan() {
+    var d = deretBulanan(6).reverse(), ymIni = S.hariIni.slice(0, 7);
+    if (!d.length) return '';
+    var maks = Math.max.apply(null, d.map(function (x) { return x.v; })) || 1;
+    var selesai = d.filter(function (x) { return x.k < ymIni; }).slice(0, 3), rata = selesai.length ? selesai.reduce(function (a, x) { return a + x.v; }, 0) / selesai.length : 0;
+    return '<section class="kartu db-penuh"><div class="judul-baris"><h2>Perbandingan bulanan</h2><span class="ket">' + (rata ? 'rata² ' + selesai.length + ' bln ' + rpRingkas(rata) : '') + '</span></div>' +
+      '<div class="bln-tabel"><div class="bt-kepala"><span>Bulan</span><span>GMV</span><span>vs bln lalu</span><span>NMV</span><span class="bt-opsi">Trx</span><span class="bt-opsi">Rata²/trx</span></div>' +
+      d.map(function (x, i) {
+        var sebelum = d[i + 1], ini = x.k === ymIni, pemb = sebelum ? sebelum.v : 0;
+        if (ini && sebelum) { var hr = Math.min(Number(S.hariIni.slice(8)), hariDalamBulan(sebelum.k)); pemb = trxDi(sebelum.k + '-01', sebelum.k + '-' + pad2(hr)).reduce(function (a, t) { return a + t.nilai; }, 0); }
+        return '<div class="bt-baris' + (ini ? ' ini' : '') + '"><span><b>' + BLN[Number(x.k.slice(5, 7)) - 1] + ' ' + x.k.slice(2, 4) + '</b>' + (ini ? '<small>berjalan</small>' : '') + '</span>' +
+          '<span class="bt-gmv"><b>' + rpRingkas(x.v) + '</b><i style="width:' + (x.v / maks * 100).toFixed(1) + '%"></i></span>' +
+          '<span>' + (sebelum ? htmlDelta(x.v, pemb) + (ini ? '<small>s.d. tgl sama</small>' : '') : '<span class="d datar">–</span>') + '</span>' +
+          '<span>' + rpRingkas(x.r) + '<small>' + (x.v ? Math.round(x.r / x.v * 100) + '%' : '') + '</small></span>' +
+          '<span class="bt-opsi">' + x.n + '</span><span class="bt-opsi">' + (x.n ? rpRingkas(x.v / x.n) : '–') + '</span></div>';
+      }).join('') + '</div></section>';
   }
 
   /* ==========================================================================
@@ -1427,6 +1712,9 @@
       gambar();
     },
     tren: function (el) { S.tren = el.dataset.t; gambar(); },
+    dbSpt: function (el) { S.filter.spt = el.dataset.v; window.scrollTo(0, 0); gambar(true); },
+    dbDec: function (el) { S.filter.dec = el.dataset.v; window.scrollTo(0, 0); gambar(true); },
+    dbReset: function () { S.filter.spt = ''; S.filter.dec = ''; S.filter.brand = ''; gambar(true); },
     tutup: function () { tutupLembar(); },
     tutupTirai: function (el, ev) { if (ev.target === el) tutupLembar(); },
     tambah: function () { bukaFormTrx(null); },
@@ -1627,7 +1915,7 @@
       var c = ambil(LS.cache, null);
       if (c && c.nama === S.user.nama && c.data) {            // tampilkan data terakhir dulu, lalu perbarui
         S.data = c.data; S.master = c.master; S.info = c.info; S.hariIni = isoLokal(new Date());
-        S.batasMundur = c.batasMundur; S.sptBolehUbah = c.sptBolehUbah; S.leads = c.leads || null; S.pernahMuat = true;
+        S.batasMundur = c.batasMundur; S.sptBolehUbah = c.sptBolehUbah; S.leads = c.leads || null; S.target = c.target || []; S.pernahMuat = true;
       }
       gambar(true); muat(false);
     } else {
