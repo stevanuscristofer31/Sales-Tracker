@@ -17,7 +17,7 @@
 (function () {
   'use strict';
 
-  var VERSI = '1.2.0';
+  var VERSI = '1.2.1';
   var BULAN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
   var BLN = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
   var HARI = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
@@ -1069,6 +1069,7 @@
   }
 
   function bukaRinciLead(l) {
+    LD_TRX = l;
     var wa = hpWa(l.hp);
     var baris = [['Nomor HP', hpTampil(l.hp)], ['Tanggal', tglPanjang(l.tgl)], ['Toko', l.toko], ['SPT', l.spt], ['Status', l.status || 'Belum beli'],
       ['Brand', l.brand], ['Produk / tipe', l.tipe], ['Ukuran', l.uk], ['Budget', l.budget], ['Catatan', l.cat]].filter(function (b) { return b[1]; });
@@ -1076,7 +1077,7 @@
     bukaLembar(kepalaLembar(l.nama) + '<div class="li"><div class="ld-rinci">' + baris.map(function (b) { return '<div><span>' + esc(b[0]) + '</span><b>' + esc(b[1]) + '</b></div>'; }).join('') + '</div>' +
       (l.tunda ? '<p class="ket">' + (l.galat ? 'Ditolak server: ' + esc(l.galat) : 'Belum terkirim. Akan dikirim otomatis saat ada sinyal.') + '</p>' : '') +
       (!l.baru && !l.tunda ? '<p class="ket">Nomor ini sudah pernah dicatat sebelumnya, jadi tidak dihitung lagi di peringkat.</p>' : '') + '</div>' +
-      '<div class="lb">' + (wa ? '<a class="tombol utama-btn penuh" href="https://wa.me/' + wa + '?text=' + encodeURIComponent(sapa) + '" target="_blank" rel="noopener">Chat WhatsApp</a>' : '') +
+      '<div class="lb">' + (l.status === 'Beli' && !l.tunda ? '<button class="tombol garis penuh" data-a="leadKeTrx" style="margin-bottom:10px">Catat transaksi customer ini</button>' : '') + (wa ? '<a class="tombol utama-btn penuh" href="https://wa.me/' + wa + '?text=' + encodeURIComponent(sapa) + '" target="_blank" rel="noopener">Chat WhatsApp</a>' : '') +
       '<div class="dua" style="margin-top:10px"><a class="tombol garis" href="tel:' + esc(l.hp) + '">Telepon</a><button class="tombol garis" data-a="ldSalinHp" data-hp="' + esc(l.hp) + '">Salin nomor</button></div></div>');
   }
 
@@ -1106,7 +1107,8 @@
     h += '<div class="medan' + salah('nama') + '"><label for="l-nama">Nama customer</label><input class="masukan" id="l-nama" data-i="lTeks" data-f="nama" value="' + esc(L.nama) + '" maxlength="80" autocomplete="off" placeholder="Mis. Bu Rina">' + pesan('nama') + '</div>';
     h += '<div class="medan' + salah('hp') + '"><label for="l-hp">Nomor HP / WhatsApp</label><input class="masukan" id="l-hp" type="tel" inputmode="tel" data-i="lTeks" data-f="hp" value="' + esc(L.hp) + '" maxlength="20" autocomplete="off" placeholder="0812xxxxxxxx">' + pesan('hp') +
       '<div id="l-hp-info">' + htmlInfoHp() + '</div></div>';
-    h += '<div class="medan"><div class="lbl">Status</div><div class="segmen">' + ['Belum beli', 'Beli'].map(function (s) { return '<button class="' + (L.status === s ? 'aktif' : '') + '" data-a="lStatus" data-v="' + s + '">' + s + '</button>'; }).join('') + '</div></div>';
+    h += '<div class="medan"><div class="lbl">Status</div><div class="segmen">' + ['Belum beli', 'Beli'].map(function (s) { return '<button class="' + (L.status === s ? 'aktif' : '') + '" data-a="lStatus" data-v="' + s + '">' + s + '</button>'; }).join('') + '</div>' +
+      (L.status === 'Beli' ? '<div class="ld-ingat">' + IK.awas + '<span>Leads <b>tidak</b> mencatat penjualan. Setelah disimpan, lanjut catat transaksinya (no. invoice + nilai order).</span></div>' : '') + '</div>';
     h += '<div class="medan' + salah('tgl') + '"><div class="lbl">Tanggal datang</div><div class="chip-bungkus"><button class="chip kecil' + (L.tgl === S.hariIni ? ' aktif' : '') + '" data-a="lTgl" data-v="' + S.hariIni + '">Hari ini</button><button class="chip kecil' + (L.tgl === kemarin ? ' aktif' : '') + '" data-a="lTgl" data-v="' + kemarin + '">Kemarin</button>' +
       '<input class="masukan" type="date" style="width:auto;flex:1;min-width:150px;height:34px;font-size:14px" data-i="lTglPilih" value="' + esc(L.tgl) + '" max="' + S.hariIni + '" aria-label="Pilih tanggal lain"></div>' + pesan('tgl') + '</div>';
     if (admin()) h += '<div class="medan' + salah('spt') + '"><label for="l-spt">Nama SPT</label><select class="masukan" id="l-spt" data-i="lSpt"><option value="">Pilih SPT</option>' + m.spt.map(function (s) { return '<option' + (sm(s, L.spt) ? ' selected' : '') + '>' + esc(s) + '</option>'; }).join('') + '</select>' + pesan('spt') + '</div>';
@@ -1121,6 +1123,20 @@
       '<button class="tombol utama-btn" data-a="simpanLead"' + (L.sibuk ? ' disabled' : '') + '>' + (L.sibuk ? '<span class="putar kecil putih"></span> Menyimpan…' : 'Simpan') + '</button></div></div>';
     el.innerHTML = h;
     var liBaru = el.querySelector('.li'); if (liBaru) liBaru.scrollTop = gulir;
+  }
+
+  /** Customer berstatus Beli: penjualannya dicatat terpisah lewat form transaksi. */
+  var LD_TRX = null;
+  function tawarTrx(l) {
+    LD_TRX = l;
+    bukaLembar(kepalaLembar('Catat transaksinya juga', 'Nanti') + '<div class="li"><p style="font-weight:700">' + esc(l.nama) + ' sudah beli.</p>' +
+      '<p class="ket">Leads hanya menyimpan nama dan nomor HP. Supaya penjualannya masuk ke Invoice dan Riwayat, catat transaksinya dengan nomor invoice dan nilai order.</p></div>' +
+      '<div class="lb"><button class="tombol utama-btn penuh" data-a="leadKeTrx">Catat transaksi sekarang</button></div>');
+  }
+  function bukaTrxDariLead(l) {
+    tutupLembar(); bukaFormTrx(null); if (!F) return;
+    F.tgl = l.tgl || F.tgl; F.spt = l.spt || F.spt; F.dec = l.toko || F.dec; F.cust = l.nama || '';
+    gambarFormTrx();
   }
 
   function htmlInfoHp() {
@@ -1146,7 +1162,10 @@
     var ulang = { tgl: L.tgl, spt: L.spt, toko: L.toko };
     S.pref.dec = L.toko; simpan(LS.pref, S.pref);
     L.sibuk = true; gambarFormLead();
-    function selesai(pesan) { tutupLembar(); gambar(); toast(pesan); if (lagi) bukaFormLead(ulang); }
+    function selesai(pesan) {
+      tutupLembar(); gambar(); toast(pesan);
+      if (lead.status === 'Beli') tawarTrx(lead); else if (lagi) bukaFormLead(ulang);
+    }
     api('leadSimpan', { lead: lead }).then(function (res) { terima(res); selesai('Customer ' + lead.nama + ' tersimpan.'); })
       .catch(function (e) {
         if (e.kode === 'SESI') { tanganiGalat(e); return; }
@@ -1475,6 +1494,7 @@
     lUk: function (el) { L.uk = L.uk === el.dataset.v ? '' : el.dataset.v; gambarFormLead(); },
     lBudget: function (el) { L.budget = L.budget === el.dataset.v ? '' : el.dataset.v; gambarFormLead(); },
     simpanLead: function (el) { simpanLead(!!el.dataset.lagi); },
+    leadKeTrx: function () { if (LD_TRX) bukaTrxDariLead(LD_TRX); },
     hapusHarian: function (el) {
       if (el.dataset.yakin !== '1') { el.dataset.yakin = '1'; el.textContent = 'Tekan lagi untuk hapus'; return; }
       el.disabled = true;
