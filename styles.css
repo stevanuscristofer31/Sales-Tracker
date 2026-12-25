@@ -535,7 +535,7 @@ button.pp-baris[data-a]:active, button.pp-baris[data-a]:hover { background: var(
 
 /* tabel bulanan */
 .bln-tabel { display: grid; overflow-x: auto; }
-.bln-tabel > div { display: grid; grid-template-columns: 52px minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, 1.05fr); gap: 8px; align-items: center; padding: 9px 6px; border-top: 1px solid var(--garis); font-size: 12.5px; font-weight: 600; }
+.bln-tabel > div { display: grid; grid-template-columns: 52px minmax(0, 1.5fr) minmax(0, 1.2fr) 40px; gap: 8px; align-items: center; padding: 9px 6px; border-top: 1px solid var(--garis); font-size: 12.5px; font-weight: 600; }
 .bln-tabel span, .bln-tabel b { white-space: nowrap; }
 .bln-tabel .bt-opsi { display: none; }
 .bln-tabel .bt-kepala { border-top: 0; font-size: 11px; font-weight: 800; color: var(--tinta-3); text-transform: uppercase; letter-spacing: .03em; padding-top: 0; }
@@ -554,7 +554,7 @@ button.pp-baris[data-a]:active, button.pp-baris[data-a]:hover { background: var(
   #app.lebar .db-penuh { grid-column: 1 / -1; }
   #app.lebar .kpi { grid-template-columns: repeat(6, minmax(0, 1fr)); }
   #app.lebar .kpi.samping { grid-template-columns: repeat(3, minmax(0, 1fr)); align-self: stretch; }
-  #app.lebar .bln-tabel > div { grid-template-columns: 70px minmax(0, 1.6fr) minmax(0, 1fr) minmax(0, 1fr) 60px minmax(0, 1fr); }
+  #app.lebar .bln-tabel > div { grid-template-columns: 70px minmax(0, 1.8fr) minmax(0, 1fr) 60px 60px minmax(0, 1fr); }
   #app.lebar .bln-tabel .bt-opsi { display: grid; }
   #app.lebar .db-kontrol { grid-template-columns: minmax(0, 420px) minmax(0, 1fr); align-items: center; }
   #app.lebar .db-kontrol .dua, #app.lebar .db-kontrol .db-reset { grid-column: 1 / -1; }
