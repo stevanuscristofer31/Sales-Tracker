@@ -462,7 +462,7 @@
     var k = C.kini, l = C.lalu, p = persen(k.nilai, l.nilai);
     var siapa = admin() ? (S.filter.spt ? esc(S.filter.spt) : 'Tim') : 'Kamu';
     return '<section class="utama db-penuh"><div class="hero-atas"><div class="label">GMV ' + esc(C.label) + ' · ' + siapa + '</div>' +
-      '<span class="banding">' + (p === null ? (k.nilai ? 'Belum ada pembanding' : 'Belum ada transaksi') : (p >= 0 ? IK.naik : IK.turun) + koma1(Math.abs(p)) + '% vs ' + esc(C.r.banding)) + '</span></div>' +
+      '<span class="banding">' + (p === null ? (k.nilai ? 'Belum ada pembanding' : 'Belum ada transaksi') : (p >= 0 ? IK.naik + 'Naik ' : IK.turun + 'Turun ') + koma1(Math.abs(p)) + '% vs ' + esc(C.r.banding)) + '</span></div>' +
       '<div class="angka">' + rp(k.nilai) + '</div>' +
       '<div class="hero-sub">' +
         '<div><span>NMV</span><b>' + rpRingkas(k.real) + '</b><small>' + (k.nilai ? Math.round(k.real / k.nilai * 100) + '% dari GMV' : '–') + '</small></div>' +
@@ -495,6 +495,7 @@
   function kartuKpi(C) {
     var k = C.kini, l = C.lalu, aov = bagi(k.nilai, k.n), aovL = bagi(l.nilai, l.n);
     var b = jumlahBeli(C.ld), bL = jumlahBeli(C.ldL), konv = C.ld.length ? b / C.ld.length * 100 : null, konvL = C.ldL.length ? bL / C.ldL.length * 100 : null;
+    var mulai = S.leads && S.leads.mulai, ldBelum = mulai && C.r.pa < mulai, ketMulai = '<span class="d datar">Dicatat sejak ' + (mulai ? tglPendek(mulai) : '') + '</span>';
     var kunjKonv = k.peng ? k.n / k.peng * 100 : null, kunjKonvL = l.peng ? l.n / l.peng * 100 : null;
     function ubin(warna, ik, n, label, delta) { return '<div class="ubin ' + warna + '"><div class="ub-ik">' + ik + '</div><div class="n">' + n + '</div><div class="l">' + label + '</div>' + delta + '</div>'; }
     return '<div class="kpi' + (C.adaTarget ? ' samping' : ' db-penuh') + '">' +
@@ -502,8 +503,8 @@
       ubin('w2', IK.kotak, titik(k.qty), 'Unit terjual', htmlDelta(k.qty, l.qty)) +
       ubin('w3', IK.orang, titik(k.peng), 'Pengunjung DEC', htmlDelta(k.peng, l.peng)) +
       ubin('w4', IK.toko, kunjKonv === null ? '–' : koma1(kunjKonv) + '%', 'Konversi pengunjung', kunjKonv === null ? '<span class="d datar">Isi pengunjung di laporan harian</span>' : htmlDeltaPoin(kunjKonv, kunjKonvL)) +
-      ubin('w5', IK.leads, titik(C.ld.length), 'Leads baru', htmlDelta(C.ld.length, C.ldL.length)) +
-      ubin('w6', IK.ok, konv === null ? '–' : koma1(konv) + '%', 'Leads → beli (' + b + ')', konv === null ? '<span class="d datar">Belum ada leads</span>' : htmlDeltaPoin(konv, konvL)) +
+      ubin('w5', IK.leads, titik(C.ld.length), 'Leads baru', ldBelum ? ketMulai : htmlDelta(C.ld.length, C.ldL.length)) +
+      ubin('w6', IK.ok, konv === null ? '–' : koma1(konv) + '%', 'Leads → beli (' + b + ')', konv === null ? '<span class="d datar">Belum ada leads</span>' : ldBelum ? ketMulai : htmlDeltaPoin(konv, konvL)) +
       '</div>';
   }
 
