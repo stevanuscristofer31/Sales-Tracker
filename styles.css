@@ -378,3 +378,6 @@ a.tombol { text-decoration: none; }
 .ld-otomatis { height: 52px; border-radius: var(--r-kecil); border: 1.5px dashed var(--garis-kuat); background: var(--latar); display: flex; align-items: center; gap: 8px; padding: 0 14px; }
 .ld-otomatis b { font-size: 20px; font-weight: 800; }
 .ld-otomatis span { font-size: 12px; font-weight: 600; color: var(--tinta-3); }
+
+.ld-ingat { display: flex; gap: 8px; align-items: flex-start; margin-top: 8px; padding: 10px 12px; border-radius: var(--r-kecil); background: #fff0d6; color: var(--peringatan); font-size: 12.5px; font-weight: 600; line-height: 1.4; }
+.ld-ingat svg { width: 16px; height: 16px; flex: none; margin-top: 1px; }
