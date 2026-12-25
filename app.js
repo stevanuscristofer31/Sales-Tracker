@@ -17,7 +17,7 @@
 (function () {
   'use strict';
 
-  var VERSI = '1.3.0';
+  var VERSI = '1.3.1';
   var BULAN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
   var BLN = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
   var HARI = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
@@ -457,15 +457,16 @@
   }
   function kosongKecil() { return '<p class="ket" style="padding:6px 0 2px">Tidak ada transaksi pada periode dan filter ini.</p>'; }
 
-  /* ---------- 1. panel utama: GMV, NMV, pembanding ---------- */
+  /* ---------- 1. panel utama: GMV & pembanding ---------- */
   function kartuHero(C) {
     var k = C.kini, l = C.lalu, p = persen(k.nilai, l.nilai);
     var siapa = admin() ? (S.filter.spt ? esc(S.filter.spt) : 'Tim') : 'Kamu';
+    var nHari = Math.max(1, selisih(C.r.a, C.r.z < S.hariIni ? C.r.z : S.hariIni) + 1);
     return '<section class="utama db-penuh"><div class="hero-atas"><div class="label">GMV ' + esc(C.label) + ' · ' + siapa + '</div>' +
       '<span class="banding">' + (p === null ? (k.nilai ? 'Belum ada pembanding' : 'Belum ada transaksi') : (p >= 0 ? IK.naik + 'Naik ' : IK.turun + 'Turun ') + koma1(Math.abs(p)) + '% vs ' + esc(C.r.banding)) + '</span></div>' +
       '<div class="angka">' + rp(k.nilai) + '</div>' +
       '<div class="hero-sub">' +
-        '<div><span>NMV</span><b>' + rpRingkas(k.real) + '</b><small>' + (k.nilai ? Math.round(k.real / k.nilai * 100) + '% dari GMV' : '–') + '</small></div>' +
+        '<div><span>Per hari</span><b>' + rpRingkas(k.nilai / nHari) + '</b><small>rata² ' + nHari + ' hari</small></div>' +
         '<div><span>Periode lalu</span><b>' + rpRingkas(l.nilai) + '</b><small>' + (l.nilai || k.nilai ? (k.nilai >= l.nilai ? '+' : '−') + rpRingkas(Math.abs(k.nilai - l.nilai)).slice(3) : '–') + '</small></div>' +
         '<div><span>Transaksi</span><b>' + k.n + '</b><small>' + titik(k.qty) + ' unit</small></div>' +
       '</div>' + percik(C.r) + '</section>';
@@ -566,15 +567,6 @@
       if (nolLeads.length) tambah('awas', 'Belum mencatat leads: ' + nolLeads.join(', '), 'Ada pengunjung di laporan harian, tapi belum ada data customer yang masuk.', 6);
     }
 
-    // realisasi order lama
-    var batasLama = geser(S.hariIni, -30), awalLama = geser(S.hariIni, -150);
-    var lama = semuaTrx().filter(function (t) { return t.tgl <= batasLama && t.tgl >= awalLama && lolosTrx(t); });
-    var belumReal = lama.filter(function (t) { return !t.real; });
-    if (lama.length && belumReal.length) {
-      var nb = belumReal.reduce(function (a, t) { return a + t.nilai; }, 0);
-      tambah(belumReal.length / lama.length > 0.5 ? 'awas' : 'info', belumReal.length + ' order > 30 hari belum ada realisasi', rpRingkas(nb) + ' GMV (order 30–150 hari lalu) belum tercatat NMV-nya. Isi kolom realisasi di sheet Invoice agar NMV akurat.', 4);
-    }
-
     // hari paling produktif (8 minggu)
     var hr = [0, 0, 0, 0, 0, 0, 0], totHr = 0;
     trxDi(geser(S.hariIni, -55), S.hariIni).forEach(function (t) { hr[tgl(t.tgl).getUTCDay()] += t.nilai; totHr += t.nilai; });
@@ -593,7 +585,7 @@
   }
 
   /* ---------- deret waktu ---------- */
-  /** Deret GMV/NMV per hari untuk rentang a..z. */
+  /** Deret GMV per hari untuk rentang a..z. */
   function deretHarian(a, z) {
     var peta = {}, out = [];
     trxDi(a, z).forEach(function (t) { var o = peta[t.tgl] || (peta[t.tgl] = { v: 0, r: 0, n: 0 }); o.v += t.nilai; o.r += t.real || 0; o.n += 1; });
@@ -620,7 +612,7 @@
       '<path d="' + jalur + ' L' + W + ' ' + T + ' L0 ' + T + ' Z" fill="rgba(255,255,255,.16)"/><path d="' + jalur + '" fill="none" stroke="rgba(255,255,255,.9)" stroke-width="2" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg>';
   }
 
-  /* ---------- 5. tren GMV & NMV ---------- */
+  /* ---------- 5. tren GMV ---------- */
   /** Lebar kanvas grafik: di layar lebar kartu lebih besar, jadi kanvas dilebarkan agar huruf sumbu tidak ikut membesar. */
   function lebarGrafik() { return window.innerWidth >= 900 ? 460 : 320; }
   function kartuTren(r) {
@@ -633,10 +625,10 @@
       else ket = tglPendek(a) + ' – ' + tglPendek(z);
       d = deretHarian(a, z);
     }
-    var tG = d.reduce(function (s, x) { return s + x.v; }, 0), tR = d.reduce(function (s, x) { return s + x.r; }, 0);
-    return '<section class="kartu"><div class="judul-baris"><h2>Tren GMV &amp; NMV</h2><div class="segmen kecil" style="width:150px">' +
+    var tG = d.reduce(function (s, x) { return s + x.v; }, 0);
+    return '<section class="kartu"><div class="judul-baris"><h2>Tren GMV</h2><div class="segmen kecil" style="width:150px">' +
       '<button data-a="tren" data-t="harian" class="' + (bulanan ? '' : 'aktif') + '">Harian</button><button data-a="tren" data-t="bulanan" class="' + (bulanan ? 'aktif' : '') + '">Bulanan</button></div></div>' +
-      '<div class="legenda"><span><i class="kotak gmv"></i>GMV ' + rpRingkas(tG) + '</span><span><i class="kotak nmv"></i>NMV ' + rpRingkas(tR) + (tG ? ' (' + Math.round(tR / tG * 100) + '%)' : '') + '</span></div>' +
+      '<div class="legenda"><span>Total ' + rpRingkas(tG) + ' · ' + d.reduce(function (s2, x) { return s2 + x.n; }, 0) + ' transaksi</span></div>' +
       grafikBatang(d, bulanan) + '<div class="ket" style="margin-top:6px">' + esc(ket) + '. Sentuh batang untuk melihat angkanya.</div></section>';
   }
 
@@ -651,15 +643,15 @@
       return '<path class="' + kelas + '" pointer-events="none" d="M' + x0.toFixed(1) + ' ' + (T - bawah) + ' V' + (y + rr).toFixed(1) + ' Q' + x0.toFixed(1) + ' ' + y.toFixed(1) + ' ' + (x0 + rr).toFixed(1) + ' ' + y.toFixed(1) +
         ' H' + (x1 - rr).toFixed(1) + ' Q' + x1.toFixed(1) + ' ' + y.toFixed(1) + ' ' + x1.toFixed(1) + ' ' + (y + rr).toFixed(1) + ' V' + (T - bawah) + ' Z"/>';
     }
-    var h = '<svg class="grafik" viewBox="0 0 ' + W + ' ' + T + '" role="img" aria-label="Grafik batang GMV dan NMV ' + (bulanan ? 'per bulan' : 'per hari') + '">';
+    var h = '<svg class="grafik" viewBox="0 0 ' + W + ' ' + T + '" role="img" aria-label="Grafik batang GMV ' + (bulanan ? 'per bulan' : 'per hari') + '">';
     h += '<line class="sumbu" x1="0" x2="' + W + '" y1="' + atas + '" y2="' + atas + '" stroke-dasharray="2 4"/><line class="sumbu" x1="0" x2="' + W + '" y1="' + (T - bawah) + '" y2="' + (T - bawah) + '"/>';
     h += '<text x="0" y="' + (atas - 4) + '">' + rpRingkas(maks) + '</text>';
     var langkah = Math.ceil(n / 6);
     d.forEach(function (x, i) {
       var cx = kiri + lebar * i + lebar / 2, judul = bulanan ? labelYm(x.k) : tglLabel(x.k);
-      var tip = judul + '|GMV ' + rp(x.v) + '|NMV ' + rp(x.r) + (x.v ? ' (' + Math.round(x.r / x.v * 100) + '%)' : '') + '|' + x.n + ' transaksi';
+      var tip = judul + '|GMV ' + rp(x.v) + '|' + x.n + ' transaksi';
       h += '<rect class="kena" data-tip="' + esc(tip) + '" x="' + (cx - lebar / 2).toFixed(1) + '" y="0" width="' + lebar.toFixed(1) + '" height="' + (T - bawah) + '"/>';
-      h += batang(cx, tb, x.v, 'batang') + batang(cx, Math.max(2, tb * 0.46), Math.min(x.r, x.v), 'batang nmv');
+      h += batang(cx, tb, x.v, 'batang');
       if (i % langkah === 0 || i === n - 1) {
         var lab = bulanan ? BLN[Number(x.k.slice(5, 7)) - 1] : String(Number(x.k.slice(8)));
         if (i === n - 1 && (n - 1) % langkah !== 0 && (n - 1) % langkah < langkah / 2) return;
@@ -849,15 +841,14 @@
     var maks = Math.max.apply(null, d.map(function (x) { return x.v; })) || 1;
     var selesai = d.filter(function (x) { return x.k < ymIni; }).slice(0, 3), rata = selesai.length ? selesai.reduce(function (a, x) { return a + x.v; }, 0) / selesai.length : 0;
     return '<section class="kartu db-penuh"><div class="judul-baris"><h2>Perbandingan bulanan</h2><span class="ket">' + (rata ? 'rata² ' + selesai.length + ' bln ' + rpRingkas(rata) : '') + '</span></div>' +
-      '<div class="bln-tabel"><div class="bt-kepala"><span>Bulan</span><span>GMV</span><span>vs bln lalu</span><span>NMV</span><span class="bt-opsi">Trx</span><span class="bt-opsi">Rata²/trx</span></div>' +
+      '<div class="bln-tabel"><div class="bt-kepala"><span>Bulan</span><span>GMV</span><span>vs bln lalu</span><span>Trx</span><span class="bt-opsi">Unit</span><span class="bt-opsi">Rata²/trx</span></div>' +
       d.map(function (x, i) {
         var sebelum = d[i + 1], ini = x.k === ymIni, pemb = sebelum ? sebelum.v : 0;
         if (ini && sebelum) { var hr = Math.min(Number(S.hariIni.slice(8)), hariDalamBulan(sebelum.k)); pemb = trxDi(sebelum.k + '-01', sebelum.k + '-' + pad2(hr)).reduce(function (a, t) { return a + t.nilai; }, 0); }
         return '<div class="bt-baris' + (ini ? ' ini' : '') + '"><span><b>' + BLN[Number(x.k.slice(5, 7)) - 1] + ' ' + x.k.slice(2, 4) + '</b>' + (ini ? '<small>berjalan</small>' : '') + '</span>' +
           '<span class="bt-gmv"><b>' + rpRingkas(x.v) + '</b><i style="width:' + (x.v / maks * 100).toFixed(1) + '%"></i></span>' +
           '<span>' + (sebelum ? htmlDelta(x.v, pemb) + (ini ? '<small>s.d. tgl sama</small>' : '') : '<span class="d datar">–</span>') + '</span>' +
-          '<span>' + rpRingkas(x.r) + '<small>' + (x.v ? Math.round(x.r / x.v * 100) + '%' : '') + '</small></span>' +
-          '<span class="bt-opsi">' + x.n + '</span><span class="bt-opsi">' + (x.n ? rpRingkas(x.v / x.n) : '–') + '</span></div>';
+          '<span>' + x.n + '</span><span class="bt-opsi">' + x.q + '</span><span class="bt-opsi">' + (x.n ? rpRingkas(x.v / x.n) : '–') + '</span></div>';
       }).join('') + '</div></section>';
   }
 
