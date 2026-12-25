@@ -88,6 +88,9 @@
       kunj: JSON.parse(JSON.stringify(a ? kunj : kunj.filter(function (k) { return k.spt === pengguna.nama; }))) };
     if (denganMaster) { o.master = master; if (a) o.info = info(); }
     o.leads = dataLeads();
+    var ym = hariIni.slice(0, 7), tgt = [{ b: ym, spt: '', gmv: 420000000, unit: 0 }];
+    master.spt.forEach(function (s, i) { tgt.push({ b: ym, spt: s, gmv: [90, 80, 70, 65, 60, 55][i % 6] * 1000000, unit: 0 }); });
+    o.target = tgt.filter(function (t) { return a || !t.spt || t.spt === pengguna.nama; });
     return o;
   }
   function galat(pesan, kode) { var e = new Error(pesan); e.kode = kode || 'VALIDASI'; return e; }
